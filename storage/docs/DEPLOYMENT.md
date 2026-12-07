@@ -16,15 +16,17 @@ Request path, outside in:
 Cloudflare (DNS + TLS for labjag.com)
   → cloudflared tunnel, a systemd service on the host
     → 127.0.0.1:80 — nginx-proxy container, routes by Host header
-      → signal-app container — php:8.2-apache, this repo at /var/www/html
-        → signal-db container — MariaDB 11, on a private docker network
+      → apache-proxy container (~/docker/apache-proxy) — serves static files and .htaccess
+        from this repo (mounted read-only), passes .php requests to PHP-FPM
+        → signal-app container — php:8.5-fpm, this repo at /var/www/html
+          → signal-db container — MariaDB 11, on a private docker network
 ```
 
 Notes that matter:
 
 - **Nothing is exposed to the internet directly.** The proxy binds `127.0.0.1:80` only; the tunnel
   is the sole public entrance. There is no open port to firewall.
-- **TLS terminates at Cloudflare.** Apache and nginx both speak plain HTTP internally, and the
+- **TLS terminates at Cloudflare.** apache-proxy and nginx both speak plain HTTP internally, and the
   proxy sets `X-Forwarded-Proto: https` so the app builds correct absolute URLs and sets `Secure`
   cookies. `sb_set_guest_cookie()` in `incs/sb_access.php` reads that header for exactly this
   reason.
@@ -72,7 +74,7 @@ release: `8.8` → `8.8.1` → `8.8.2`.
 
 ## 3. Apache configuration
 
-`.htaccess` at the repo root is live configuration, not a leftover — the image enables
+`.htaccess` at the repo root is live configuration, not a leftover — the apache-proxy container enables
 `mod_rewrite` and `mod_headers` for it. It rewrites `^api/` to the gateway and sets the baseline
 security headers. Anything it does not rewrite is served straight off the filesystem.
 
