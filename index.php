@@ -66,12 +66,12 @@ $isCurrentUserDeveloper = isset($_SESSION['user_id']) ? isDeveloperMode() : fals
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 	
-	<link rel="stylesheet" href="uix/style.css?v=8.8">
+	<link rel="stylesheet" href="uix/style.css?v=8.8.10">
 	<link rel="stylesheet" href="uix/tasks.css?v=8.7">
 	<link rel="stylesheet" href="uix/editor.css?v=8.7">
 	<link rel="stylesheet" href="uix/attachments.css">
 	<link rel="stylesheet" href="uix/settings.css">
-	<link rel="stylesheet" href="uix/storyboards.css?v=8.8">
+	<link rel="stylesheet" href="uix/storyboards.css?v=8.8.11">
 	
 	<style>
 		/* User Guide Modal Styles */
@@ -545,23 +545,8 @@ $isCurrentUserDeveloper = isset($_SESSION['user_id']) ? isDeveloperMode() : fals
 
 	<div id="main-app-container">
 
-		<!-- Background Arches -->
-		<svg class="app-background-arches" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
-			<!-- Large back arch - most transparent -->
-			<path d="M 0 300 Q 360 150 720 150 Q 1080 150 1440 300 L 1440 0 L 0 0 Z" fill="var(--accent-color)" opacity="0.08"/>
-			
-			<!-- Second arch -->
-			<path d="M 0 400 Q 360 280 720 280 Q 1080 280 1440 400 L 1440 0 L 0 0 Z" fill="var(--accent-color)" opacity="0.06"/>
-			
-			<!-- Third arch -->
-			<path d="M 0 500 Q 360 380 720 380 Q 1080 380 1440 500 L 1440 0 L 0 0 Z" fill="var(--accent-color)" opacity="0.05"/>
-			
-			<!-- Fourth arch - slightly darker -->
-			<path d="M 0 600 Q 360 450 720 450 Q 1080 450 1440 600 L 1440 0 L 0 0 Z" fill="var(--accent-color)" opacity="0.07"/>
-			
-			<!-- Bottom arch - most visible -->
-			<path d="M 0 750 Q 360 580 720 580 Q 1080 580 1440 750 L 1440 0 L 0 0 Z" fill="var(--accent-color)" opacity="0.04"/>
-		</svg>
+		<!-- Background glow, cast from the view-options button in the footer -->
+		<div class="app-background-glow" aria-hidden="true"></div>
 
 		<header id="app-header">
 			<div class="header-left">
@@ -734,13 +719,12 @@ $isCurrentUserDeveloper = isset($_SESSION['user_id']) ? isDeveloperMode() : fals
 				</div>
 
 				<!-- Storyboards-specific controls (hidden by default) -->
+				<!-- The frameworks reference used to sit here too. It is reading
+				     material for the storyboard on screen, so it belongs with
+				     Brief and Review in the view's own toolbar, not in the
+				     app-wide footer where it took a second icon's worth of the
+				     centre band. -->
 				<div id="storyboards-controls" class="hidden">
-					<button id="btn-sb-frameworks" class="btn-footer-icon" title="Communication Frameworks">
-						<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-label="Frameworks">
-							<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v15H6.5A2.5 2.5 0 0 0 4 20.5z"></path>
-							<path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H19v3H6.5A2.5 2.5 0 0 0 4 20.5z" opacity="0.45"></path>
-						</svg>
-					</button>
 					<button id="btn-sb-menu" class="btn-footer-icon" title="Storyboard Options">
 						<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-label="View Options">
 							<line x1="4" y1="7" x2="20" y2="7"></line>
@@ -3086,21 +3070,22 @@ $isCurrentUserDeveloper = isset($_SESSION['user_id']) ? isDeveloperMode() : fals
 	<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.js"></script>
 	<script src="uix/crypto.js" defer></script>
 	<script src="uix/encryption-setup.js" defer></script>
-	<script src="uix/app.js" defer></script>
+	<script src="uix/app.js?v=8.8.10" defer></script>
 	<?php if ($isCurrentUserDeveloper): ?>
 	<script src="uix/developer-settings.js" defer></script>
 	<?php endif; ?>
 	<script src="uix/editor.js" defer></script>
 	<!-- Versioned: the view registry changed shape, and a cached copy of the old
 	     two-view file sends every tab that is not Tasks to the Journal view. -->
-	<script src="uix/view-manager.js?v=8.8" defer></script>
+	<script src="uix/view-manager.js?v=8.8.5" defer></script>
 	<script src="uix/tasks.js" defer></script>
 	<script src="uix/calendar.js" defer></script>
 	<script src="uix/journal.js?v=8.8" defer></script>
 	<script src="uix/import-export.js" defer></script>
 	<script src="uix/tasks-export.js" defer></script>
 	<script src="uix/journal-export.js" defer></script>
-	<script src="uix/storyboards.js?v=8.8" defer></script>
+	<script src="uix/qr.js?v=8.8.1" defer></script>
+	<script src="uix/storyboards.js?v=8.8.10" defer></script>
 
 </body>
 </html>

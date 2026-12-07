@@ -193,23 +193,20 @@ function loadHeaderDatePreference(userPrefs = null) {
  * Initialize mobile viewport height fix for browser UI overlays
  */
 function initMobileViewportFix() {
-	// Only apply on mobile devices
-	if (window.innerWidth > 768) return;
-	
-	function setViewportHeight() {
-		const vh = window.innerHeight * 0.01;
-		document.documentElement.style.setProperty('--vh', `${vh}px`);
-	}
-	
-	// Set initial viewport height
-	setViewportHeight();
-	
-	// Update on resize (handles browser UI show/hide)
-	window.addEventListener('resize', setViewportHeight);
-	window.addEventListener('orientationchange', () => {
-		// Delay to ensure orientation change is complete
-		setTimeout(setViewportHeight, 100);
-	});
+	/*
+	 * Deliberately does nothing now.
+	 *
+	 * It used to measure window.innerHeight into a --vh custom property that the
+	 * stylesheet multiplied back up, because `vh` on iOS means the viewport as
+	 * if the browser chrome were hidden. `dvh` has meant the real, current
+	 * viewport for years, and the stylesheet uses it — so this measurement had
+	 * become a worse copy of something the browser already does, and a stale
+	 * one: iOS does not always fire `resize` when the toolbars slide away, which
+	 * left the app sized to a height the phone had long since stopped having.
+	 *
+	 * Kept as an empty function rather than deleted so the call site stays
+	 * readable as a decision rather than looking like an omission.
+	 */
 }
 
 /**
@@ -1321,6 +1318,14 @@ async function saveUserPreference(key, value) {
  * This should be called after backend preferences are loaded
  */
 window.syncThemeWithBackend = function(lightMode, highContrast, theme) {
+	/*
+	 * No theme in the backend response means the account has no opinion yet —
+	 * not that it wants the default. Returning here leaves whatever
+	 * loadThemePreferences() already applied from localStorage in place;
+	 * carrying on would strip it and silently reset the user to dark.
+	 */
+	if (theme === undefined || theme === null) return;
+
 	// Update localStorage to match backend
 	localStorage.setItem('light_mode', lightMode ? 'true' : 'false');
 	localStorage.setItem('high_contrast_mode', highContrast ? 'true' : 'false');

@@ -601,7 +601,7 @@ class JournalView {
                     await this.updateEntryTitle(entryId, newTitle);
                 } else if (!newTitle) {
                     // Restore old title if empty
-                    const displayTitle = oldTitle + (window.MyDayHub_Config?.DEVMODE && (typeof isDebugAidEnabled === 'function' ? isDebugAidEnabled('debug_show_entry_ids') : true) ? ` [${entryId}]` : '');
+                    const displayTitle = oldTitle + (window.Signal_Config?.DEVMODE && (typeof isDebugAidEnabled === 'function' ? isDebugAidEnabled('debug_show_entry_ids') : true) ? ` [${entryId}]` : '');
                     titleEl.textContent = displayTitle;
                 }
             }
@@ -1061,7 +1061,7 @@ class JournalView {
                 
                 <div class="journal-entry-main">
                     <div class="journal-entry-status-band"></div>
-                    <div class="journal-entry-title" contenteditable="true">${cleanTitle}${window.MyDayHub_Config?.DEVMODE && (typeof isDebugAidEnabled === 'function' ? isDebugAidEnabled('debug_show_entry_ids') : true) ? ` [${entry.entry_id}]` : ''}</div>
+                    <div class="journal-entry-title" contenteditable="true">${cleanTitle}${window.Signal_Config?.DEVMODE && (typeof isDebugAidEnabled === 'function' ? isDebugAidEnabled('debug_show_entry_ids') : true) ? ` [${entry.entry_id}]` : ''}</div>
                     <div class="journal-entry-actions">
                         ${isPrivate ? '<span class="privacy-indicator" title="Private entry">🔒</span>' : ''}
                         <button class="journal-entry-menu" aria-label="Entry actions">&vellip;</button>
@@ -1648,7 +1648,7 @@ class JournalView {
     async checkEncryptionSetupNeeded() {
         try {
             const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-            const appURL = window.MyDayHub_Config?.appURL || '';
+            const appURL = window.Signal_Config?.appURL || '';
             
             const response = await fetch(`${appURL}/api/api.php?module=encryption&action=getEncryptionStatus`, {
                 method: 'GET',

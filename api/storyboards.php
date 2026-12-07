@@ -21,6 +21,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../incs/sb_access.php';
 require_once __DIR__ . '/sb_export.php';
+require_once __DIR__ . '/sb_review.php';
 
 /** Reference images live alongside Signal's task attachments. */
 define('SB_IMAGE_DIR', __DIR__ . '/../media/imgs/');
@@ -48,7 +49,27 @@ define('SB_FRAMEWORK_FILE', __DIR__ . '/../storage/frameworks/Business_Communica
  * engagement would publish that detail to everyone who opens the form.
  */
 function sb_brief_fields(): array {
-	return [
+	/*
+	 * The form asks ten questions, which is a lot to meet as one flat column.
+	 * They fall into three passes — who it is for, how it reaches them, and what
+	 * shapes the telling — and the form draws a heading per pass. The grouping is
+	 * declared here rather than in the client for the same reason the fields are:
+	 * one definition, so the form and the export cannot disagree about it.
+	 */
+	$groups = [
+		'audience'        => 'Who it is for',
+		'desired_outcome' => 'Who it is for',
+		'modality'        => 'How it reaches them',
+		'presenter'       => 'How it reaches them',
+		'delivery_format' => 'How it reaches them',
+		'time_constraint' => 'How it reaches them',
+		'target_language' => 'How it reaches them',
+		'framework'       => 'What shapes the telling',
+		'tone'            => 'What shapes the telling',
+		'sensitivities'   => 'What shapes the telling',
+	];
+
+	$fields = [
 		[
 			'key' => 'audience', 'label' => 'Audience', 'required' => true, 'multiline' => true,
 			'hint' => 'Who they are, their seniority, and what they already know.',
@@ -84,17 +105,39 @@ function sb_brief_fields(): array {
 			'hint' => 'Language, and any regional variant.',
 			'placeholder' => 'English (UK).',
 		],
+		/*
+		 * The one answer picked from a list rather than written.
+		 *
+		 * `choices` names the catalogue, it does not carry it: this function is
+		 * called once per dashboard card through sb_brief_missing(), and parsing
+		 * the frameworks file that many times per request to fill a dropdown
+		 * nobody is looking at would be a poor trade. The client fetches the list
+		 * once, from getFrameworks, and caches it.
+		 */
+		[
+			'key' => 'framework', 'label' => 'Storytelling framework', 'required' => false, 'multiline' => false,
+			'choices' => 'frameworks',
+			'hint' => 'The narrative shape to build to — the export carries its structure to the agent.',
+			'placeholder' => '',
+		],
 		[
 			'key' => 'tone', 'label' => 'Tone', 'required' => false, 'multiline' => false,
-			'hint' => 'Optional. The register to write in.',
+			'hint' => 'The register to write in.',
 			'placeholder' => 'Direct and unhurried. No jargon.',
 		],
 		[
 			'key' => 'sensitivities', 'label' => 'Sensitivities and constraints', 'required' => false, 'multiline' => true,
-			'hint' => 'Optional. What to avoid, omit or handle carefully — the one thing an agent cannot infer.',
+			'hint' => 'What to avoid, omit or handle carefully — the one thing an agent cannot infer.',
 			'placeholder' => 'Do not name the vendor. Headcount numbers stay out.',
 		],
 	];
+
+	foreach ($fields as &$field) {
+		$field['group'] = $groups[$field['key']] ?? '';
+	}
+	unset($field);
+
+	return $fields;
 }
 
 /** Required brief answers still blank, by label. */
@@ -162,6 +205,10 @@ function handle_storyboards_action(string $action, string $method, PDO $pdo, arr
 			case 'listExports':        return sb_list_exports($pdo, $actor, $data);
 			case 'getExport':          return sb_get_export($pdo, $actor, $data);
 			case 'getFrameworks':      return sb_get_frameworks();
+
+			/* --- AI review --- */
+			case 'reviewStoryboard':   return sb_review_storyboard($pdo, $actor, $data);
+			case 'getReview':          return sb_get_review($pdo, $actor, $data);
 
 			default:
 				return ['status' => 'error', 'message' => "Action '{$action}' not found in storyboards module.", 'http_code' => 404];
@@ -324,17 +371,36 @@ function sb_storyboard_payload(array $storyboard, string $role, string $access):
 	$payload = [
 		'storyboard_id' => (int)$storyboard['storyboard_id'],
 		'title'         => $storyboard['title'],
-		'description'   => $storyboard['description'],
 		'status'        => $storyboard['status'],
-		'join_role'     => $storyboard['join_role'],
 		'code_version'  => (int)$storyboard['code_version'],
 		'owner_name'    => $storyboard['owner_name'] ?? null,
 		'role'          => $role,
 		'access'        => $access,
-		'brief_missing' => sb_brief_missing($storyboard),
 		'created_at'    => $storyboard['created_at'],
 		'updated_at'    => $storyboard['updated_at'],
 	];
+
+	/*
+	 * A locked-out member gets the name of the storyboard and nothing else.
+	 *
+	 * 'stale' and 'closed' are the two lockout states, and unlike every other
+	 * refusal they are *returned* rather than thrown, because the dashboard and
+	 * the rejoin screen both have to say which storyboard they are talking
+	 * about. That is the whole of what they need. Sending the rest anyway would
+	 * make "rotate to lock everyone out" a lie about the only content that
+	 * matters — the brief holds the audience, the desired outcome and the
+	 * sensitivities, which is exactly what someone rotated out should stop
+	 * seeing. The description goes too: it is a summary of the same work.
+	 */
+	if ($access === 'stale' || $access === 'closed') {
+		$payload['description'] = null;
+		$payload['brief_missing'] = [];
+		return $payload;
+	}
+
+	$payload['description'] = $storyboard['description'];
+	$payload['join_role'] = $storyboard['join_role'];
+	$payload['brief_missing'] = sb_brief_missing($storyboard);
 
 	foreach (sb_brief_fields() as $field) {
 		$payload[$field['key']] = $storyboard[$field['key']];
@@ -394,8 +460,11 @@ function sb_list_storyboards(PDO $pdo, array $actor): array {
 		}
 
 		$card = sb_storyboard_payload($row, $role, $access);
-		$card['scene_count'] = (int)$row['scene_count'];
-		$card['open_comments'] = (int)$row['open_comments'];
+		// A locked-out card carries no counts either: watching the scene and
+		// comment numbers climb is a slow read on work you were rotated out of.
+		$locked = $access === 'stale' || $access === 'closed';
+		$card['scene_count'] = $locked ? null : (int)$row['scene_count'];
+		$card['open_comments'] = $locked ? null : (int)$row['open_comments'];
 		$cards[] = $card;
 	}
 
@@ -455,8 +524,14 @@ function sb_get_storyboard(PDO $pdo, array $actor, array $data): array {
 
 	// 'stale' and 'closed' are returned rather than refused: the UI has a
 	// specific screen for each, and both need the storyboard's title to say
-	// which storyboard they are talking about.
+	// which storyboard they are talking about. The payload itself is cut down to
+	// that — see sb_storyboard_payload().
 	$payload = sb_storyboard_payload($resolved['storyboard'], $resolved['role'], $resolved['access']);
+
+	if ($resolved['access'] === 'stale' || $resolved['access'] === 'closed') {
+		$payload['scene_count'] = null;
+		return sb_ok(['storyboard' => $payload]);
+	}
 
 	$stmt = $pdo->prepare("SELECT COUNT(*) FROM sb_scenes WHERE storyboard_id = :sid");
 	$stmt->execute([':sid' => $storyboardId]);
@@ -830,8 +905,49 @@ function sb_list_scenes(PDO $pdo, array $actor, array $data): array {
 
 	return sb_ok([
 		'scenes'     => $scenes,
+		'reviews'    => sb_review_summary($pdo, $storyboardId),
 		'storyboard' => sb_storyboard_payload($resolved['storyboard'], $resolved['role'], $resolved['access']),
 	]);
+}
+
+/**
+ * Whether this storyboard has been reviewed, and what the newest review said.
+ *
+ * The index draws a card from this so a stored review is visible from the
+ * scenes it judges rather than only from behind a toolbar button — a review
+ * nobody knows exists is a review nobody reads. It carries the verdict and the
+ * summary and stops there: the panel is where the findings are read, and a
+ * second copy of them in the grid would be one more thing to keep in step.
+ *
+ * `scene_count` is what the review actually saw, which is what tells the author
+ * whether the verdict still describes the storyboard in front of them.
+ */
+function sb_review_summary(PDO $pdo, int $storyboardId): array {
+	$stmt = $pdo->prepare(
+		"SELECT review_id, scene_count, created_at, payload
+		 FROM sb_reviews WHERE storyboard_id = :sid ORDER BY review_id DESC LIMIT 1"
+	);
+	$stmt->execute([':sid' => $storyboardId]);
+	$row = $stmt->fetch(PDO::FETCH_ASSOC);
+	if ($row === false) return ['count' => 0, 'latest' => null];
+
+	$stmt = $pdo->prepare("SELECT COUNT(*) FROM sb_reviews WHERE storyboard_id = :sid");
+	$stmt->execute([':sid' => $storyboardId]);
+
+	// A payload that will not decode is still a review that happened, so the
+	// count stands and the card falls back to saying only that.
+	$findings = json_decode((string)$row['payload'], true);
+
+	return [
+		'count'  => (int)$stmt->fetchColumn(),
+		'latest' => [
+			'review_id'   => (int)$row['review_id'],
+			'verdict'     => is_array($findings) ? ($findings['verdict'] ?? null) : null,
+			'summary'     => is_array($findings) ? ($findings['summary'] ?? null) : null,
+			'scene_count' => (int)$row['scene_count'],
+			'created_at'  => $row['created_at'],
+		],
+	];
 }
 
 function sb_get_scene(PDO $pdo, array $actor, array $data): array {
@@ -863,16 +979,55 @@ function sb_create_scene(PDO $pdo, array $actor, array $data): array {
 	$title = sb_str($data, 'title', 255);
 	if ($title === '') $title = 'Untitled scene';
 
-	$stmt = $pdo->prepare("SELECT COALESCE(MAX(position), 0) + 1 FROM sb_scenes WHERE storyboard_id = :sid");
-	$stmt->execute([':sid' => $storyboardId]);
-	$position = (int)$stmt->fetchColumn();
+	/*
+	 * A scene can be inserted after a named one rather than always landing at
+	 * the end.
+	 *
+	 * Appending was the only option, which made "add a scene" from inside scene
+	 * 2 of six put the new scene at the bottom and leave the author to drag it
+	 * four places back. The argument is written in order, so the next beat
+	 * usually belongs next — not last.
+	 */
+	$after = null;
+	if (!empty($data['after_scene_id'])) {
+		// Read from this storyboard, so a scene id from someone else's
+		// storyboard cannot be used to steer an insert.
+		$stmt = $pdo->prepare(
+			"SELECT position FROM sb_scenes WHERE scene_id = :sceneId AND storyboard_id = :sid"
+		);
+		$stmt->execute([':sceneId' => (int)$data['after_scene_id'], ':sid' => $storyboardId]);
+		$found = $stmt->fetchColumn();
+		if ($found !== false) $after = (int)$found;
+	}
 
-	$stmt = $pdo->prepare(
-		"INSERT INTO sb_scenes (storyboard_id, title, position, created_at, updated_at)
-		 VALUES (:sid, :title, :position, UTC_TIMESTAMP(), UTC_TIMESTAMP())"
-	);
-	$stmt->execute([':sid' => $storyboardId, ':title' => $title, ':position' => $position]);
-	$sceneId = (int)$pdo->lastInsertId();
+	$pdo->beginTransaction();
+	try {
+		if ($after !== null) {
+			$position = $after + 1;
+			// Everything from that slot down moves one place to make room.
+			$shift = $pdo->prepare(
+				"UPDATE sb_scenes SET position = position + 1
+				 WHERE storyboard_id = :sid AND position >= :position"
+			);
+			$shift->execute([':sid' => $storyboardId, ':position' => $position]);
+		} else {
+			$stmt = $pdo->prepare("SELECT COALESCE(MAX(position), 0) + 1 FROM sb_scenes WHERE storyboard_id = :sid");
+			$stmt->execute([':sid' => $storyboardId]);
+			$position = (int)$stmt->fetchColumn();
+		}
+
+		$stmt = $pdo->prepare(
+			"INSERT INTO sb_scenes (storyboard_id, title, position, created_at, updated_at)
+			 VALUES (:sid, :title, :position, UTC_TIMESTAMP(), UTC_TIMESTAMP())"
+		);
+		$stmt->execute([':sid' => $storyboardId, ':title' => $title, ':position' => $position]);
+		$sceneId = (int)$pdo->lastInsertId();
+
+		$pdo->commit();
+	} catch (Throwable $e) {
+		if ($pdo->inTransaction()) $pdo->rollBack();
+		throw $e;
+	}
 
 	sb_touch_storyboard($pdo, $storyboardId);
 	sb_log_event($pdo, $storyboardId, (int)$actor['participant_id'], 'scene_added', $title);
@@ -1500,6 +1655,21 @@ function sb_update_brief(PDO $pdo, array $actor, array $data): array {
 	foreach (sb_brief_fields() as $field) {
 		if (!array_key_exists($field['key'], $data)) continue;
 		$value = trim((string)$data[$field['key']]);
+
+		/*
+		 * A field answered from a list is checked against that list. Every other
+		 * answer here is prose the author owns, but this one is a key the export
+		 * resolves into instructions an agent then acts on — so it has to name a
+		 * framework that exists rather than whatever was posted.
+		 */
+		if ($value !== '' && ($field['choices'] ?? '') === 'frameworks') {
+			$known = sb_framework_by_name($value);
+			if (!$known) {
+				throw new SbException('That is not a storytelling framework Signal knows.', 400);
+			}
+			$value = $known['name']; // store the catalogue's own spelling
+		}
+
 		$sets[] = "{$field['key']} = :{$field['key']}";
 		$params[":{$field['key']}"] = $value !== '' ? mb_substr($value, 0, 2000) : null;
 	}
@@ -1527,10 +1697,39 @@ function sb_update_brief(PDO $pdo, array $actor, array $data): array {
  * summaries are attached to them by name.
  */
 function sb_get_frameworks(): array {
+	return sb_ok(['frameworks' => sb_framework_list()]);
+}
+
+/**
+ * Find one framework by the name the brief stores, or null.
+ *
+ * Null rather than an exception when the catalogue no longer has it: the
+ * markdown file is editable, and a brief naming a framework that has since been
+ * renamed should still export — under its own name, without the detail.
+ */
+function sb_framework_by_name(string $name): ?array {
+	if ($name === '') return null;
+	foreach (sb_framework_list() as $framework) {
+		if (strcasecmp($framework['name'], $name) === 0) return $framework;
+	}
+	return null;
+}
+
+/**
+ * The framework catalogue, parsed out of the reference markdown.
+ *
+ * Separated from the action so the brief's validator and the export can read it
+ * without unwrapping a response envelope.
+ */
+function sb_framework_list(): array {
+	static $cache = null;
+	// Parsed once per request: the validator, the export and the action all ask.
+	if ($cache !== null) return $cache;
+
 	if (!is_file(SB_FRAMEWORK_FILE)) {
 		// An empty catalogue rather than an error: the reference is a
 		// convenience, and losing it should never look like a broken app.
-		return sb_ok(['frameworks' => []]);
+		return $cache = [];
 	}
 
 	$lines = preg_split('/\r?\n/', (string)file_get_contents(SB_FRAMEWORK_FILE));
@@ -1574,7 +1773,7 @@ function sb_get_frameworks(): array {
 	}
 	$flush();
 
-	return sb_ok(['frameworks' => $frameworks]);
+	return $cache = $frameworks;
 }
 
 function sb_parse_framework_section(string $name, array $lines): array {

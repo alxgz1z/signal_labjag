@@ -14,7 +14,7 @@ Problems: Columns don't work for trees, infinite scrolling, lost context
 ### After (Clean Outliner)
 ```
 ═══════════════════════════════════════════════════════
-📌 PROJECT: MyDayHub Outlines
+📌 PROJECT: Signal Outlines
 ═══════════════════════════════════════════════════════
   ├─ FEATURES
   │  ├─ Hierarchical outline

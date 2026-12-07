@@ -145,12 +145,25 @@ class ViewManager {
             
             if (response.ok) {
                 const result = await response.json();
-                if (result.status === 'success' && result.data?.current_view) {
-                    const savedView = result.data.current_view;
-                    if (VIEW_REGISTRY[savedView]) {
-                        this.setActiveView(savedView);
-                        return;
-                    }
+                const prefs = result.status === 'success' ? (result.data || {}) : {};
+
+                /*
+                 * The saved theme rides in this same response, and it is applied
+                 * here rather than by whichever view happens to render.
+                 *
+                 * It used to be applied only as a side effect of the Tasks board
+                 * loading, so anyone whose last view was Journal or Storyboards
+                 * came back to the default theme and no amount of re-picking it
+                 * would stick — the choice was saved correctly every time and
+                 * then never read on the way back in.
+                 */
+                if (typeof window.syncThemeWithBackend === 'function') {
+                    window.syncThemeWithBackend(prefs.light_mode, prefs.high_contrast_mode, prefs.theme);
+                }
+
+                if (prefs.current_view && VIEW_REGISTRY[prefs.current_view]) {
+                    this.setActiveView(prefs.current_view);
+                    return;
                 }
             }
         } catch (error) {

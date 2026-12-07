@@ -1,6 +1,6 @@
 {
-  "name": "mdhub",
-  "short_name": "mdhub",
+  "name": "Signal",
+  "short_name": "Signal",
   "description": "A personal task and journal management application with zero-knowledge encryption",
   "start_url": "/",
   "display": "standalone",

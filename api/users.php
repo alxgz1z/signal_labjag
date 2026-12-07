@@ -2,7 +2,7 @@
 /**
  * Code for /api/users.php
  *
- * MyDayHub - Users Module Handler
+ * Signal - Users Module Handler
  *
  * Contains all business logic for user-related API actions,
  * such as managing preferences.

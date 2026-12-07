@@ -26,19 +26,29 @@ Until further instructions, if you are asked to pull a stable codebase, **this i
 
 ## Rollback Instructions
 
-To rollback to this stable point:
+The commit is `5875b23` — *"SAFE ROLLBACK POINT: Nosara 8.7"*. There is no `nosara-8.7` tag; the
+hash is the only handle.
 
 ```bash
-git checkout <commit-hash-of-nosara-8.7>
+git checkout 5875b23
 ```
 
-Or use the git tag if one is created:
-
-```bash
-git checkout nosara-8.7
-```
+Deploying a rollback is the same as deploying anything else — the app directory is bind-mounted, so
+checking out the commit on the server is the deploy. See [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ---
+
+## ⚠️ This point is out of date
+
+Nosara 8.7 predates two things:
+
+- **Samara 8.8**, which added the Storyboards module (`sb_*` tables, `/sb/` guest shell). Rolling
+  back this far removes it. The tables would remain in the database, unused.
+- **The move off shared hosting.** 8.7 was the "localhost and Breveasy mirroring" era; the app now
+  runs on a private Ubuntu server at signal.labjag.com.
+
+Rolling back is still safe in the sense that the code ran — but it is a long way back. A newer
+rollback point should be nominated.
 
 **Note:** This document should be updated whenever a new stable rollback point is established.
 

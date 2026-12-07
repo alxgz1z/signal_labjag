@@ -1,7 +1,7 @@
 <?php
 /**
  * Security Questions API
- * MyDayHub - Security Questions for Zero-Knowledge Recovery
+ * Signal - Security Questions for Zero-Knowledge Recovery
  * @version 8.5 Avellanas
  * @author Alex & Gemini & Claude & Cursor
  */

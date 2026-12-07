@@ -2,7 +2,7 @@
 /**
  * Code for /admin/index.php
  *
- * MyDayHub - Admin Dashboard
+ * Signal - Admin Dashboard
  *
  * Admin-only interface for managing users, subscriptions, and system overview.
  * Requires admin authentication via ADMIN_EMAILS configuration.
@@ -29,7 +29,7 @@ if (!is_admin_user((int)$_SESSION['user_id'])) {
 	echo '<!DOCTYPE html><html><head><title>Access Denied</title></head><body>';
 	echo '<h1>403 - Access Denied</h1>';
 	echo '<p>You do not have permission to access the admin dashboard.</p>';
-	echo '<a href="' . APP_URL . '">Return to MyDayHub</a>';
+	echo '<a href="' . APP_URL . '">Return to Signal</a>';
 	echo '</body></html>';
 	exit();
 }
@@ -42,7 +42,7 @@ $username = $_SESSION['username'] ?? 'Admin';
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<meta name="csrf-token" content="<?php echo htmlspecialchars($_SESSION['csrf_token']); ?>">
-	<title>MyDayHub Admin Dashboard</title>
+	<title>Signal Admin Dashboard</title>
 	<style>
 		* {
 			margin: 0;
@@ -510,7 +510,7 @@ $username = $_SESSION['username'] ?? 'Admin';
 </head>
 <body>
 	<div class="admin-header">
-		<h1>MyDayHub Admin Dashboard</h1>
+		<h1>Signal Admin Dashboard</h1>
 		<div class="user-info">
 			Welcome, <?php echo htmlspecialchars($username); ?>
 			<a href="<?php echo APP_URL; ?>">← Back to App</a>

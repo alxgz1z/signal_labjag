@@ -251,16 +251,44 @@ body {
 	position: relative; /* Allow absolute positioning of background */
 }
 
-/* Background Arches */
-.app-background-arches {
+/*
+ * Background glow.
+ *
+ * A single radial wash rising from the view-options button at the centre of the
+ * footer, so the light reads as coming from the app's own control rather than
+ * from nowhere. It replaced five stacked SVG arcs whose edges banded visibly
+ * against a dark background — a gradient has no edges to band.
+ *
+ * Tinted from --accent-color, so it follows the accent and every theme.
+ */
+.app-background-glow {
 	position: absolute;
-	top: 0;
-	left: 0;
-	width: 100%;
-	height: 100%;
+	inset: 0;
 	z-index: 0; /* Behind all content */
 	pointer-events: none; /* Don't interfere with interactions */
-	opacity: 0.6; /* Subtle but visible */
+	background: radial-gradient(
+		80% 88% at 50% 100%,
+		color-mix(in srgb, var(--accent-color) 22%, transparent) 0%,
+		color-mix(in srgb, var(--accent-color) 12%, transparent) 22%,
+		color-mix(in srgb, var(--accent-color) 5%, transparent) 48%,
+		transparent 76%
+	);
+}
+
+/* On a light background the same wash reads as haze rather than light, so it
+   is pulled back to a hint of colour. */
+body.light-mode .app-background-glow {
+	background: radial-gradient(
+		135% 95% at 50% 100%,
+		color-mix(in srgb, var(--accent-color) 12%, transparent) 0%,
+		color-mix(in srgb, var(--accent-color) 5%, transparent) 34%,
+		transparent 70%
+	);
+}
+
+/* Contrast mode wants flat fields and hard edges — no wash at all. */
+body.high-contrast .app-background-glow {
+	background: none;
 }
 
 /* Ensure content appears above background */
@@ -3409,25 +3437,31 @@ body.light-mode .btn-add-column-menu:hover {
    ========================================================================== */
 
 @media (max-width: 768px) {
-	/* Mobile viewport height fix - handle browser UI overlays */
-	:root {
-		--vh: 1vh; /* Fallback value */
-	}
-	
+	/*
+	 * Mobile viewport height.
+	 *
+	 * This used to end with `height: calc(var(--vh) * 100)`, a JavaScript
+	 * measurement of window.innerHeight written into a custom property. Being
+	 * last, it beat the 100dvh above it — and being a measurement, it froze:
+	 * iOS does not reliably fire `resize` when Safari's toolbars slide away, so
+	 * the app kept rendering to whatever height the phone happened to report
+	 * once, leaving a dead band below the footer.
+	 *
+	 * `dvh` is the browser doing that measurement continuously and correctly,
+	 * which is what the hack was imitating before `dvh` existed. `vh` stays as
+	 * the fallback for anything too old to know `dvh`.
+	 */
 	body {
 		height: 100vh;
-		height: 100dvh; /* Dynamic viewport height for modern browsers */
-		height: calc(var(--vh, 1vh) * 100); /* JavaScript-calculated height */
+		height: 100dvh;
 		min-height: 100vh;
 		min-height: 100dvh;
-		min-height: calc(var(--vh, 1vh) * 100);
 	}
-	
+
 	/* Ensure main container takes full available height */
 	#main-app-container {
 		min-height: 100vh;
 		min-height: 100dvh;
-		min-height: calc(var(--vh, 1vh) * 100);
 		display: flex;
 		flex-direction: column;
 	}

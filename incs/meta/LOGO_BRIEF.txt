@@ -1,9 +1,9 @@
-MyDayHub — Logo Design Brief
+Signal — Logo Design Brief
 =============================
 
 App Description for Graphic Designer:
 
-MyDayHub is a privacy-first productivity hub that helps teams distinguish between "signal" work (mission-advancing) and "noise" work (merely busy). 
+Signal is a privacy-first productivity hub that helps teams distinguish between "signal" work (mission-advancing) and "noise" work (merely busy). 
 
 Core Identity:
 - **Signal over Noise**: Classification-driven focus on what truly matters

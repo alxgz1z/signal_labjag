@@ -2,7 +2,7 @@
 /**
  * Calendar Events API Handler
  *
- * MyDayHub - Calendar Events Management
+ * Signal - Calendar Events Management
  *
  * @version 8.5 Avellanas
  * @author Alex & Gemini & Claude & Cursor

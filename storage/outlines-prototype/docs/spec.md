@@ -220,7 +220,7 @@ Lightweight, browser-based hierarchical outliner designed as a research and brai
 ### 2.7 Visual Design
 
 #### Theme Integration
-- **Accent Color**: Uses `--accent-color` CSS variable from MyDayHub
+- **Accent Color**: Uses `--accent-color` CSS variable from Signal
 - **Dark/Light Modes**: Inherits from main app theme system
 - **High-Contrast Mode**: Full support for accessibility
 
@@ -688,14 +688,14 @@ Visual Update
 ## 10. Deployment & Distribution
 
 ### Current Deployment
-- **Location**: `/outlines-prototype/` directory on MyDayHub server
+- **Location**: `/outlines-prototype/` directory on Signal server
 - **URL**: `http://localhost/outlines-prototype/` (development)
 - **Access**: Direct HTTP (no authentication required for prototype)
 
 ### Future Integration
-- Add "Outlines" tab to main MyDayHub application
+- Add "Outlines" tab to main Signal application
 - Share authentication session with main app
-- Integrate with MyDayHub theme system (already partially implemented)
+- Integrate with Signal theme system (already partially implemented)
 - Optional backend storage for outline sync
 
 ---

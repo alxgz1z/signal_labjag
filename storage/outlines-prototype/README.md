@@ -1,6 +1,6 @@
 # Outlines View - Prototype
 
-A standalone, front-end only prototype of a hierarchical mind-map inspired outline/note-taking system. This prototype uses localStorage for persistence and adheres to the MyDayHub design aesthetics.
+A standalone, front-end only prototype of a hierarchical mind-map inspired outline/note-taking system. This prototype uses localStorage for persistence and adheres to the Signal design aesthetics.
 
 ## Overview
 
@@ -71,7 +71,7 @@ The Outlines View provides a flexible, tree-based interface for structuring comp
 - Default data setup
 
 **css/style.css**
-- Complete styling matching MyDayHub design
+- Complete styling matching Signal design
 - Dark theme with accent color support
 - Animations and transitions
 - Responsive layout
@@ -213,4 +213,4 @@ All modules follow the Module Pattern with clear public APIs.
 
 ## License
 
-This prototype is part of MyDayHub and follows the same license as the main application.
+This prototype is part of Signal and follows the same license as the main application.

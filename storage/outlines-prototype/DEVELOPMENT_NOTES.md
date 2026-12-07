@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-This is a **standalone, front-end only prototype** of the Outlines View feature for MyDayHub. It demonstrates all core functionality using localStorage for persistence, with no backend or database required. This allows for rapid prototyping and user testing without affecting the main application.
+This is a **standalone, front-end only prototype** of the Outlines View feature for Signal. It demonstrates all core functionality using localStorage for persistence, with no backend or database required. This allows for rapid prototyping and user testing without affecting the main application.
 
 ## Completed Features
 
@@ -21,7 +21,7 @@ This is a **standalone, front-end only prototype** of the Outlines View feature 
 - Child count badges on parent nodes
 
 ### ✅ UI/UX Features
-- Dark theme matching MyDayHub aesthetic
+- Dark theme matching Signal aesthetic
 - Responsive two-panel layout (sidebar + tree)
 - Context menu (⋯) with all node operations
 - Modal dialogs for editing and creating outlines
@@ -305,7 +305,7 @@ This prototype demonstrates:
 - ✅ Smooth animations and interactions
 - ✅ Full localStorage persistence
 - ✅ Clean modular code structure
-- ✅ MyDayHub design consistency
+- ✅ Signal design consistency
 - ✅ Zero external dependencies
 
 **Key Decision**: Kept data model simple for clarity. Production version would add:

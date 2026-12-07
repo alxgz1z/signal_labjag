@@ -2,7 +2,7 @@
 /**
  * Code for /api/auth.php
  *
- * MyDayHub - Authentication API
+ * Signal - Authentication API
  *
  * Handles user registration, login, and other authentication actions.
  *
@@ -274,10 +274,10 @@ function handle_request_password_reset(?array $data): void {
  */
 function send_password_reset_email(string $email, string $username, string $token): void {
 	$resetLink = APP_URL . '/login/reset.php?token=' . urlencode($token);
-	$subject = 'Your MyDayHub Password Reset Request';
+	$subject = 'Your Signal Password Reset Request';
 	$htmlBody = "
 		<div style='font-family: sans-serif; line-height: 1.6;'>
-			<h2>Password Reset for MyDayHub</h2>
+			<h2>Password Reset for Signal</h2>
 			<p>Hello {$username},</p>
 			<p>We received a request to reset your password. If you did not make this request, you can safely ignore this email.</p>
 			<p>To reset your password, please click the link below:</p>
@@ -287,7 +287,7 @@ function send_password_reset_email(string $email, string $username, string $toke
 				</a>
 			</p>
 			<p>This link is valid for one hour.</p>
-			<p>Thanks,<br>The MyDayHub Team</p>
+			<p>Thanks,<br>The Signal Team</p>
 		</div>
 	";
 	send_email($email, $username, $subject, $htmlBody);
@@ -436,17 +436,17 @@ function handle_verify_email_code(?array $data): void {
  * Sends verification code email
  */
 function send_verification_email(string $email, string $username, string $code): void {
-	$subject = 'Your MyDayHub Verification Code';
+	$subject = 'Your Signal Verification Code';
 	$htmlBody = "
 		<div style='font-family: sans-serif; line-height: 1.6;'>
-			<h2>Welcome to MyDayHub!</h2>
+			<h2>Welcome to Signal!</h2>
 			<p>Hello {$username},</p>
 			<p>Your verification code is:</p>
 			<div style='font-size: 24px; font-weight: bold; text-align: center; background: #f3f4f6; padding: 20px; border-radius: 8px; margin: 20px 0;'>
 				{$code}
 			</div>
 			<p>This code will expire in 15 minutes.</p>
-			<p>Thanks,<br>The MyDayHub Team</p>
+			<p>Thanks,<br>The Signal Team</p>
 		</div>
 	";
 	send_email($email, $username, $subject, $htmlBody);

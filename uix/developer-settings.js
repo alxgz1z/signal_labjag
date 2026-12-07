@@ -24,7 +24,7 @@ const DEBUG_PREFS = {
  * Get debug preference value (defaults to true)
  */
 function getDebugPreference(key) {
-	if (!window.MyDayHub_Config?.DEVMODE) {
+	if (!window.Signal_Config?.DEVMODE) {
 		return false;
 	}
 	const value = localStorage.getItem(key);
@@ -46,7 +46,7 @@ function setDebugPreference(key, value) {
  * Check if a specific debug aid is enabled
  */
 function isDebugAidEnabled(key) {
-	return window.MyDayHub_Config?.DEVMODE && getDebugPreference(key);
+	return window.Signal_Config?.DEVMODE && getDebugPreference(key);
 }
 
 /**
@@ -56,9 +56,9 @@ function updateFooterBadgeVisibility() {
 	const footer = document.getElementById('app-footer');
 	if (!footer) return;
 	
-	const showBadge = typeof isDebugAidEnabled === 'function' ? isDebugAidEnabled('debug_show_footer_badge') : (window.MyDayHub_Config?.DEVMODE || false);
+	const showBadge = typeof isDebugAidEnabled === 'function' ? isDebugAidEnabled('debug_show_footer_badge') : (window.Signal_Config?.DEVMODE || false);
 	
-	if (showBadge && window.MyDayHub_Config?.DEVMODE) {
+	if (showBadge && window.Signal_Config?.DEVMODE) {
 		footer.classList.add('dev-mode');
 		footer.setAttribute('data-devmode', 'true');
 	} else {

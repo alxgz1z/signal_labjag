@@ -1,7 +1,7 @@
 <?php
 /**
  * Encryption Management API
- * MyDayHub - Zero-Knowledge Encryption Backend
+ * Signal - Zero-Knowledge Encryption Backend
  * @version 8.5 Avellanas
  * @author Alex & Gemini & Claude & Cursor
  */

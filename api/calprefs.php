@@ -2,7 +2,7 @@
 /**
  * Calendar Preferences API Handler
  *
- * MyDayHub - Calendar Preferences Management
+ * Signal - Calendar Preferences Management
  *
  * @version 8.5 Avellanas
  * @author Alex & Gemini & Claude & Cursor

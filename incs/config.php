@@ -230,6 +230,18 @@ define('RESEND_API_KEY', getenv('RESEND_API_KEY'));
 define('MAIL_FROM_EMAIL', getenv('MAIL_FROM_EMAIL'));
 define('MAIL_FROM_NAME', getenv('MAIL_FROM_NAME'));
 
+/* --- AI REVIEW (Anthropic API, from Environment Variables) --- //
+ *
+ * Unset is a supported state, not a broken one: the storyboard review is the
+ * only feature that needs this, and everything else in Signal must keep working
+ * without it. The review handler checks for it and refuses politely.
+ */
+define('ANTHROPIC_API_KEY', getenv('ANTHROPIC_API_KEY') ?: '');
+// Pinned rather than read from the environment: the review prompt and its
+// output schema are written against this model's behaviour, so a silent swap
+// from a deployment variable would change the review without changing the code.
+define('SB_REVIEW_MODEL', 'claude-opus-5');
+
 // --- SSL CERTIFICATES (from Environment Variables) --- //
 define('SSL_CERT_PATH', getenv('SSL_CERT_PATH'));
 define('SSL_KEY_PATH', getenv('SSL_KEY_PATH'));

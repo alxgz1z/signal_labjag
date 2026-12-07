@@ -261,6 +261,55 @@ function sb_generate_brief(PDO $pdo, array $storyboard, string $scope, bool $inc
 	}
 	$out[] = '';
 
+	/*
+	 * The framework, unfolded.
+	 *
+	 * The brief stores a keyword, because that is all the author should have to
+	 * pick. An agent handed "SCIPAB" and nothing else either knows the structure
+	 * or invents one, so the catalogue entry is written out here — the beats, why
+	 * this shape was chosen, and one worked example of it.
+	 *
+	 * Resolved by name at export time rather than copied when it was chosen, so
+	 * an improved description in the reference reaches the next export.
+	 */
+	$framework = sb_framework_by_name(trim((string)($storyboard['framework'] ?? '')));
+	if ($framework) {
+		$out[] = '## Storytelling framework — ' . $framework['name'];
+		$out[] = '';
+		if (!empty($framework['full_name'])) {
+			$out[] = '**' . $framework['full_name'] . '**';
+			$out[] = '';
+		}
+		if (!empty($framework['summary'])) {
+			$out[] = (string)$framework['summary'];
+			$out[] = '';
+		}
+		if (!empty($framework['components'])) {
+			$out[] = '**The beats:**';
+			foreach ($framework['components'] as $index => $component) {
+				$out[] = ($index + 1) . '. ' . $component;
+			}
+			$out[] = '';
+		}
+		if (!empty($framework['when_to_use'])) {
+			$out[] = '**Why this shape was chosen:** ' . sb_one_line((string)$framework['when_to_use']);
+			$out[] = '';
+		}
+		if (!empty($framework['example'])) {
+			$out[] = '**A worked example of it:** ' . sb_one_line((string)$framework['example']);
+			$out[] = '';
+		}
+		// Says plainly which of the two ordering rules wins, because this brief
+		// now carries both: the framework's beats and the author's scene order.
+		$out[] = '**How to apply it:** shape the telling to these beats — the wording, the emphasis, and '
+			. 'the transitions between scenes should make each beat land in turn. It does **not** re-order '
+			. 'anything: the scene sequence below is the argument the author built, and it stands. Where one '
+			. 'scene carries several beats, or one beat runs across several scenes, follow the scenes and let '
+			. 'the framework guide how they are told. If a beat has no scene behind it, say so at the end '
+			. 'rather than inventing content to fill it.';
+		$out[] = '';
+	}
+
 	$out[] = '## Storyboard overview';
 	if (!empty($storyboard['description'])) {
 		$out[] = (string)$storyboard['description'];

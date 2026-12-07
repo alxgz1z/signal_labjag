@@ -1,7 +1,7 @@
 # Accent Color Customization Feature
 
 ## Overview
-The MyDayHub app now supports user-customizable accent colors with preset options and a custom color picker. The selected color persists across sessions and works seamlessly with all three theme modes (Dark, Light, High-Contrast).
+The Signal app now supports user-customizable accent colors with preset options and a custom color picker. The selected color persists across sessions and works seamlessly with all three theme modes (Dark, Light, High-Contrast).
 
 ## Features Implemented
 

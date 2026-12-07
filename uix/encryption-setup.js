@@ -1,6 +1,6 @@
 /**
  * Encryption Setup Wizard
- * MyDayHub - Zero-Knowledge Encryption Setup UI
+ * Signal - Zero-Knowledge Encryption Setup UI
  * @version 8.5 Avellanas
  * @author Alex & Gemini & Claude & Cursor
  */
@@ -165,13 +165,13 @@ If you need to reset your encryption (which will delete all encrypted data), ple
 
     async checkEncryptionStatus() {
         try {
-            if (window.MyDayHub_Config?.DEVMODE && (typeof isDebugAidEnabled === 'function' ? isDebugAidEnabled('debug_console_messages') : true)) {
+            if (window.Signal_Config?.DEVMODE && (typeof isDebugAidEnabled === 'function' ? isDebugAidEnabled('debug_console_messages') : true)) {
                 console.log('Checking encryption status...');
             }
             
             // Use direct fetch with GET method for status check
             const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-            const appURL = window.MyDayHub_Config?.appURL || '';
+            const appURL = window.Signal_Config?.appURL || '';
             
             const response = await fetch(`${appURL}/api/api.php?module=encryption&action=getEncryptionStatus`, {
                 method: 'GET',
@@ -181,7 +181,7 @@ If you need to reset your encryption (which will delete all encrypted data), ple
             });
             
             const responseData = await response.json();
-            if (window.MyDayHub_Config?.DEVMODE && (typeof isDebugAidEnabled === 'function' ? isDebugAidEnabled('debug_console_messages') : true)) {
+            if (window.Signal_Config?.DEVMODE && (typeof isDebugAidEnabled === 'function' ? isDebugAidEnabled('debug_console_messages') : true)) {
                 console.log('Encryption status response:', responseData);
             }
             return responseData.data || { encryption_enabled: false };
@@ -736,7 +736,7 @@ Try refreshing the page or using a different browser.`;
             try {
                 // Use direct fetch with GET method for migration status
                 const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-                const appURL = window.MyDayHub_Config?.appURL || '';
+                const appURL = window.Signal_Config?.appURL || '';
                 
                 const response = await fetch(`${appURL}/api/api.php?module=encryption&action=getMigrationStatus`, {
                     method: 'GET',
@@ -982,7 +982,7 @@ Try refreshing the page or using a different browser.`;
                         ">
                             <h4 style="margin: 0 0 0.5rem 0; color: var(--text-primary);">Option 1: Set up encryption on localhost</h4>
                             <p style="margin: 0; color: var(--text-secondary); font-size: 0.875rem;">
-                                Access the app from the computer running MyDayHub using <code>http://localhost</code> to set up encryption.
+                                Access the app from the computer running Signal using <code>http://localhost</code> to set up encryption.
                             </p>
                         </div>
                         
@@ -1065,7 +1065,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Make encryption setup wizard globally available for on-demand use
     if (window.cryptoManager) {
         window.encryptionSetupWizard = new EncryptionSetupWizard();
-        if (window.MyDayHub_Config?.DEVMODE) {
+        if (window.Signal_Config?.DEVMODE) {
             console.log('Encryption setup wizard ready for on-demand use');
         }
         

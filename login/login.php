@@ -2,7 +2,7 @@
 /**
  * Code for /login/login.php
  *
- * MyDayHub - Login Script
+ * Signal - Login Script
  *
  * @version 8.1 Tamarindo
  * @author Alex & Gemini & Claude & Cursor
@@ -15,8 +15,8 @@ require_once __DIR__ . '/../incs/config.php';
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<title>Log In - MyDayHub</title>
-	<link rel="stylesheet" href="../uix/login.css">
+	<title>Log In - Signal</title>
+	<link rel="stylesheet" href="../uix/login.css?v=8.8.9">
 	<!-- Favicon and App Icons -->
 	<link rel="icon" type="image/svg+xml" href="../media/favico.svg">
 	<link rel="icon" type="image/png" sizes="32x32" href="../media/favico.svg">
@@ -35,22 +35,18 @@ require_once __DIR__ . '/../incs/config.php';
 	<link rel="icon" type="image/png" sizes="512x512" href="../media/favico.svg">
 
 	<script>
-		window.MyDayHub_Config = {
+		window.Signal_Config = {
 			appURL: "<?php echo APP_URL; ?>"
 		};
 	</script>
 </head>
 <body>
 
-	<!-- Theme Selector -->
-	<div class="auth-theme-selector">
-		<button class="theme-btn active" data-theme="dark">Dark</button>
-		<button class="theme-btn" data-theme="light">Light</button>
-		<button class="theme-btn" data-theme="high-contrast">High Contrast</button>
-	</div>
+	<!-- No theme selector: signing in wears the theme the account already
+	     chose, and this picker only ever knew three of the six. -->
 
 	<div class="auth-container">
-		<img src="../media/icons/icon-192x192.png" alt="MyDayHub Logo" class="auth-logo">
+		<img src="../media/icons/icon-192x192.png" alt="Signal Logo" class="auth-logo">
 		<h1>Log In</h1>
 
 		<div id="message-container"></div>
@@ -74,6 +70,6 @@ require_once __DIR__ . '/../incs/config.php';
 		</div>
 	</div>
 
-	<script src="../uix/auth.js" defer></script>
+	<script src="../uix/auth.js?v=8.8.9" defer></script>
 </body>
 </html>

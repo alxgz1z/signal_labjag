@@ -2,7 +2,7 @@
 /**
  * Code for /api/admin.php
  *
- * MyDayHub - Admin API Module
+ * Signal - Admin API Module
  *
  * Handles admin-only operations like user management, subscription changes,
  * and system administration.

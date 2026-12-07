@@ -100,8 +100,14 @@
 		scenes: [],
 		scene: null,
 		comments: [],
+		// The index's summary of this storyboard's AI reviews: how many there
+		// are and what the newest one concluded. Null until a scene index loads.
+		reviews: null,
 		showClosedNotes: false,
-		fullWidth: false,
+		// Whether the notes pane is folded to its rail. Remembered across visits:
+		// someone drafting alone keeps it shut, someone in review keeps it open,
+		// and neither should have to say so again on every reload.
+		notesCollapsed: loadNotesCollapsed(),
 		positionToId: {},
 		briefFields: null,
 		frameworks: null,
@@ -110,6 +116,27 @@
 
 	let host = null;
 	let initialized = false;
+
+	const NOTES_COLLAPSED_KEY = 'sb.notesCollapsed';
+
+	/** Storage is a convenience here, so a browser that refuses it just forgets. */
+	function loadNotesCollapsed() {
+		try {
+			return window.localStorage.getItem(NOTES_COLLAPSED_KEY) === '1';
+		} catch (error) {
+			return false;
+		}
+	}
+
+	function setNotesCollapsed(collapsed) {
+		state.notesCollapsed = collapsed;
+		try {
+			window.localStorage.setItem(NOTES_COLLAPSED_KEY, collapsed ? '1' : '0');
+		} catch (error) {
+			/* Private mode, or storage full — the pane still works this session. */
+		}
+		render();
+	}
 
 	/** Touch reordering is an explicit mode; pointer reordering is a drag. */
 	function isCoarsePointer() {
@@ -257,6 +284,23 @@
 		render();
 	}
 
+	/**
+	 * The frameworks catalogue, reachable from every storyboards screen.
+	 *
+	 * It used to be a footer icon, which meant it was present on all three
+	 * screens by accident of where it lived. Moving it into the toolbars made
+	 * that a decision, and the decision is the same: it is reference material
+	 * you reach for while writing, so it has to be there while you are writing —
+	 * the scene workspace most of all. Built here rather than in index.php so
+	 * the guest shell gets it too.
+	 */
+	function frameworksButton() {
+		const button = el('button', 'sb-btn', 'Frameworks');
+		button.title = 'The communication frameworks catalogue';
+		button.addEventListener('click', openFrameworksModal);
+		return button;
+	}
+
 	function renderDashboard() {
 		host.innerHTML = '';
 
@@ -268,7 +312,7 @@
 		joinBtn.addEventListener('click', openJoinModal);
 		const newBtn = el('button', 'sb-btn primary', '+ New Storyboard');
 		newBtn.addEventListener('click', openNewStoryboardModal);
-		actions.append(joinBtn, newBtn);
+		actions.append(frameworksButton(), joinBtn, newBtn);
 		bar.appendChild(actions);
 		host.appendChild(bar);
 
@@ -313,7 +357,15 @@
 		}
 
 		const foot = el('div', 'sb-card-foot');
-		foot.appendChild(el('span', null, `${storyboard.scene_count || 0} scene${storyboard.scene_count === 1 ? '' : 's'}`));
+
+		// A card the server locked down sends no counts at all, so it says so
+		// rather than reporting a confident nothing.
+		const locked = storyboard.access === 'stale' || storyboard.access === 'closed';
+		if (locked) {
+			foot.appendChild(el('span', null, 'Locked'));
+		} else {
+			foot.appendChild(el('span', null, `${storyboard.scene_count || 0} scene${storyboard.scene_count === 1 ? '' : 's'}`));
+		}
 
 		if (storyboard.open_comments) {
 			foot.appendChild(el('span', 'sb-pill notes', `${storyboard.open_comments} open`));
@@ -323,7 +375,7 @@
 			foot.appendChild(el('span', 'sb-pill warn', 'Brief incomplete'));
 		}
 		if (storyboard.access === 'stale') {
-			foot.appendChild(el('span', 'sb-pill warn', 'Code changed'));
+			foot.appendChild(el('span', 'sb-pill warn', 'Enter the new code'));
 		}
 		if (storyboard.status === 'archived') {
 			foot.appendChild(el('span', 'sb-pill quiet', 'Archived'));
@@ -344,6 +396,7 @@
 			const data = await api('listScenes', { storyboard_id: storyboardId });
 			state.storyboard = data.storyboard;
 			state.scenes = data.scenes || [];
+			state.reviews = data.reviews || null;
 			state.positionToId = {};
 			state.scenes.forEach((scene) => { state.positionToId[scene.position] = scene.scene_id; });
 			state.screen = 'index';
@@ -387,6 +440,15 @@
 		briefBtn.addEventListener('click', () => openBriefModal());
 		actions.appendChild(briefBtn);
 
+		actions.appendChild(frameworksButton());
+
+		// Owner-only, because running one spends against the owner's API account.
+		// Everyone else reads the stored findings from the same panel.
+		const reviewBtn = el('button', 'sb-btn', 'Review');
+		reviewBtn.title = 'What an AI reviewer makes of these scenes';
+		reviewBtn.addEventListener('click', openReviewModal);
+		actions.appendChild(reviewBtn);
+
 		const exportBtn = el('button', 'sb-btn', 'Export');
 		exportBtn.addEventListener('click', openExportModal);
 		actions.appendChild(exportBtn);
@@ -414,18 +476,85 @@
 				<p>A scene is one step of the argument — a single point the audience
 				should take away. Add the first one and start writing.</p>
 			`));
+			// Reviews outlive the scenes they judged. If every scene is gone the
+			// findings are still the record of what was here, so the card stays.
+			const orphaned = buildReviewTile();
+			if (orphaned) {
+				const only = el('div', 'sb-scene-index');
+				only.appendChild(orphaned);
+				scroll.appendChild(only);
+			}
 			host.appendChild(scroll);
 			return;
 		}
 
 		const grid = el('div', 'sb-scene-index');
 		state.scenes.forEach((scene) => grid.appendChild(buildSceneTile(scene)));
+		const reviewTile = buildReviewTile();
+		if (reviewTile) grid.appendChild(reviewTile);
 		scroll.appendChild(grid);
 		host.appendChild(scroll);
 
 		// The miniatures have to be in the document before the fit pass can
 		// measure them.
 		scheduleFit(grid);
+	}
+
+	/**
+	 * The reviews card, at the end of the strip.
+	 *
+	 * The toolbar button is where a review is *run*; this is where an existing
+	 * one is found. A stored review that only lives behind a button is a review
+	 * the team forgets it has, so once there is something to read it takes a
+	 * panel of its own — last, because it is a comment on the scenes before it
+	 * rather than another step of the argument.
+	 *
+	 * It carries no scene id, which is what keeps it out of the reorder: the
+	 * drag and the move mode both enumerate scenes by that attribute.
+	 */
+	function buildReviewTile() {
+		const reviews = state.reviews;
+		if (!reviews || !reviews.count) return null;
+
+		const latest = reviews.latest || {};
+		const verdict = REVIEW_VERDICTS[latest.verdict]
+			|| { label: latest.verdict || 'Reviewed', tone: 'quiet' };
+
+		const tile = el('div', 'sb-tile sb-tile-review');
+		tile.title = 'Read the AI review of this storyboard';
+
+		// Not .sb-tile-body: that class exists to make the miniature a query
+		// container, and this face has no canvas in it to size.
+		const body = el('div', 'sb-review-face');
+		body.appendChild(el('span', `sb-pill ${verdict.tone}`, esc(verdict.label)));
+		if (latest.summary) {
+			body.appendChild(el('p', 'sb-review-face-summary', esc(latest.summary)));
+		}
+
+		const foot = el('div', 'sb-review-face-foot');
+		if (latest.created_at) {
+			const when = new Date(latest.created_at.replace(' ', 'T') + 'Z');
+			foot.appendChild(el('span', null, when.toLocaleDateString(undefined,
+				{ month: 'short', day: 'numeric' })));
+		}
+		// A verdict is only ever about the scenes it saw. Saying so on the face
+		// of the card is what stops an old "ready" from reading as today's.
+		if (latest.scene_count != null && latest.scene_count !== state.scenes.length) {
+			foot.appendChild(el('span', 'sb-review-face-stale',
+				`judged ${latest.scene_count} scene${latest.scene_count === 1 ? '' : 's'}`));
+		}
+		if (foot.childElementCount) body.appendChild(foot);
+		tile.appendChild(body);
+
+		const meta = el('div', 'sb-tile-meta');
+		meta.appendChild(el('span', 'sb-tile-title', 'AI review'));
+		if (reviews.count > 1) {
+			meta.appendChild(el('span', 'sb-pill quiet', String(reviews.count)));
+		}
+		tile.appendChild(meta);
+
+		tile.addEventListener('click', openReviewModal);
+		return tile;
 	}
 
 	function buildSceneTile(scene) {
@@ -440,10 +569,13 @@
 		const meta = el('div', 'sb-tile-meta');
 		const num = el('span', 'sb-tile-num', String(scene.position));
 		if (canWrite()) {
-			num.title = isCoarsePointer() ? 'Tap to move this scene' : 'Drag to reorder';
+			num.title = isCoarsePointer()
+				? 'Tap to move this scene, or press and hold anywhere on it'
+				: 'Drag the scene to reorder';
 			num.style.cursor = isCoarsePointer() ? 'pointer' : 'grab';
 			num.style.touchAction = 'none';
-			attachSceneReorder(num, tile, scene);
+			tile.classList.add('draggable');
+			attachSceneReorder(tile, scene, num);
 		}
 		meta.appendChild(num);
 		// The caption strip owns the scene's name; the miniature above does not
@@ -458,20 +590,66 @@
 			status.appendChild(el('span', 'sb-pill warn', 'Backup'));
 		}
 		meta.appendChild(status);
+
+		/*
+		 * Insert a scene after this one, from the grid.
+		 *
+		 * The toolbar's "+ New Scene" can only append, which is the wrong answer
+		 * whenever the new beat belongs in the middle of an argument that is
+		 * already in order. This puts the insert point on the scene it follows,
+		 * so where the scene lands is where you clicked.
+		 */
+		if (canWrite()) {
+			const insert = el('button', 'sb-tile-insert', '+');
+			insert.title = `Add a scene after “${scene.title}”`;
+			insert.setAttribute('aria-label', `Add a scene after ${scene.title}`);
+			insert.addEventListener('click', (event) => {
+				// The tile itself opens the scene; this must not do both.
+				event.stopPropagation();
+				addScene({ afterSceneId: scene.scene_id });
+			});
+			meta.appendChild(insert);
+		}
+
 		tile.appendChild(meta);
 
 		tile.addEventListener('click', (event) => {
 			if (event.target.closest('.sb-tile-num')) return;
+			if (event.target.closest('.sb-tile-insert')) return;
+			// A drag or a move ends with a click on the tile it started from;
+			// opening the scene there would punish the author for reordering.
+			if (tile.dataset.sbMoved) {
+				delete tile.dataset.sbMoved;
+				return;
+			}
 			openScene(scene.scene_id);
 		});
 
 		return tile;
 	}
 
-	async function addScene() {
+	/**
+	 * Add a scene, optionally straight after an existing one.
+	 *
+	 * `open` decides where you land: adding from the tiled index leaves you in
+	 * the index looking at the new tile in place, while adding from inside a
+	 * scene drops you into the new scene — because there you were writing, and
+	 * the next thing you want is somewhere to write.
+	 */
+	async function addScene({ afterSceneId = null, open = false } = {}) {
 		try {
-			await api('createScene', { storyboard_id: state.storyboard.storyboard_id });
-			await openStoryboard(state.storyboard.storyboard_id);
+			const payload = { storyboard_id: state.storyboard.storyboard_id };
+			if (afterSceneId) payload.after_scene_id = afterSceneId;
+			const data = await api('createScene', payload);
+
+			// Positions of the scenes after the insert have all moved, so the
+			// index has to be reloaded rather than patched.
+			if (open && data.scene?.scene_id) {
+				await openStoryboard(state.storyboard.storyboard_id);
+				await openScene(data.scene.scene_id);
+			} else {
+				await openStoryboard(state.storyboard.storyboard_id);
+			}
 		} catch (error) {
 			toast(error.message, 'error');
 		}
@@ -531,11 +709,23 @@
 			actions.appendChild(deleteBtn);
 		}
 
-		const widthBtn = el('button', 'sb-btn', state.fullWidth ? 'Show notes' : 'Full width');
-		widthBtn.addEventListener('click', () => {
-			state.fullWidth = !state.fullWidth;
-			render();
-		});
+		if (canWrite()) {
+			// The next beat belongs next, not at the end of the deck — so this
+			// inserts directly after the scene being written and opens it.
+			const addAfter = el('button', 'sb-btn', '+ Scene after');
+			addAfter.title = `Add a new scene after “${scene.title}” and open it`;
+			addAfter.addEventListener('click', () => addScene({ afterSceneId: scene.scene_id, open: true }));
+			actions.appendChild(addAfter);
+		}
+
+		// Writing a scene is exactly when you want the framework's beats to hand.
+		actions.appendChild(frameworksButton());
+
+		const widthBtn = el('button', 'sb-btn', state.notesCollapsed ? 'Show notes' : 'Hide notes');
+		widthBtn.title = state.notesCollapsed
+			? 'Open the notes pane'
+			: 'Fold the notes pane away and give the scene the width';
+		widthBtn.addEventListener('click', () => setNotesCollapsed(!state.notesCollapsed));
 		actions.appendChild(widthBtn);
 
 		bar.appendChild(actions);
@@ -543,7 +733,7 @@
 
 		const scroll = el('div', 'sb-scroll fixed');
 
-		const workspace = el('div', `sb-workspace${state.fullWidth ? ' fullwidth' : ''}`);
+		const workspace = el('div', `sb-workspace${state.notesCollapsed ? ' notes-collapsed' : ''}`);
 
 		const stage = el('div', 'sb-canvas-stage');
 		const frame = buildCanvas(scene, { mini: false });
@@ -559,9 +749,10 @@
 		}
 		workspace.appendChild(stage);
 
-		if (!state.fullWidth) {
-			workspace.appendChild(buildNotesPanel());
-		}
+		// Collapsed leaves a rail rather than nothing: a pane that vanishes with
+		// no trace of itself is one the reader has to remember exists, and the
+		// count on the rail is often the only thing they wanted from it anyway.
+		workspace.appendChild(state.notesCollapsed ? buildNotesRail() : buildNotesPanel());
 
 		scroll.appendChild(workspace);
 		host.appendChild(scroll);
@@ -1017,21 +1208,88 @@
 	 * scrolling grid with a finger fights the scroll, and Signal's tasks board
 	 * already answers this with a mode rather than a drag.
 	 */
-	function attachSceneReorder(handle, tile, scene) {
-		if (isCoarsePointer()) {
-			handle.addEventListener('click', (event) => {
-				event.stopPropagation();
-				startSceneMoveMode(scene);
-			});
-			return;
-		}
+	/** Movement past this many pixels is a drag rather than a click. */
+	const DRAG_SLOP = 5;
+	/** A touch that stays put this long is a move; one that travels is a scroll. */
+	const LONG_PRESS_MS = 400;
 
-		handle.addEventListener('pointerdown', (event) => {
-			if (event.button !== 0) return;
-			event.preventDefault();
+	/**
+	 * Make a scene tile re-orderable.
+	 *
+	 * The whole tile is the affordance, not just the numeral chip. The chip is
+	 * 17px square — under half the 44px a finger can reliably hit, and on a
+	 * desktop nobody thinks to drag a number. Everyone tries to drag the card,
+	 * so the card is what responds.
+	 *
+	 * The two input types get the gesture each expects:
+	 *
+	 *  - a mouse drags, and only once the pointer has travelled far enough to
+	 *    mean it — under that it is still a click, and a click opens the scene;
+	 *  - a finger presses and holds, because a finger that moves is scrolling
+	 *    the page. Nothing calls preventDefault until the hold has been earned,
+	 *    so a flick past a tile scrolls as it always did rather than snagging.
+	 *
+	 * The numeral chip keeps its own handler as the explicit, discoverable
+	 * affordance — a tap there starts a move without the wait.
+	 */
+	function attachSceneReorder(tile, scene, chip) {
+		let startX = 0;
+		let startY = 0;
+		let longPress = 0;
+		let armed = false;
+
+		const disarm = () => {
+			clearTimeout(longPress);
+			longPress = 0;
+			armed = false;
+		};
+
+		// Set when a gesture turned into a reorder, so the click that follows
+		// does not also open the scene the author just finished moving.
+		const suppressClick = () => { tile.dataset.sbMoved = '1'; };
+
+		chip.addEventListener('click', (event) => {
 			event.stopPropagation();
-			startTileDrag(event, tile, scene);
+			suppressClick();
+			startSceneMoveMode(scene);
 		});
+
+		tile.addEventListener('pointerdown', (event) => {
+			if (event.pointerType === 'mouse' && event.button !== 0) return;
+			// The insert button and the chip own their own gestures.
+			if (event.target.closest('.sb-tile-insert, .sb-tile-num')) return;
+
+			startX = event.clientX;
+			startY = event.clientY;
+			armed = true;
+
+			if (event.pointerType === 'mouse') return;
+
+			longPress = setTimeout(() => {
+				if (!armed) return;
+				disarm();
+				suppressClick();
+				startSceneMoveMode(scene);
+			}, LONG_PRESS_MS);
+		});
+
+		tile.addEventListener('pointermove', (event) => {
+			if (!armed) return;
+			if (Math.abs(event.clientX - startX) < DRAG_SLOP
+				&& Math.abs(event.clientY - startY) < DRAG_SLOP) return;
+
+			if (event.pointerType === 'mouse') {
+				disarm();
+				suppressClick();
+				startTileDrag(event, tile, scene);
+			} else {
+				// Travelled before the hold was earned — the author is scrolling.
+				disarm();
+			}
+		});
+
+		tile.addEventListener('pointerup', disarm);
+		tile.addEventListener('pointercancel', disarm);
 	}
 
 	function startTileDrag(event, tile, scene) {
@@ -1054,7 +1312,9 @@
 			carried.style.top = `${moveEvent.clientY - offsetY}px`;
 
 			const under = document.elementFromPoint(moveEvent.clientX, moveEvent.clientY);
-			const overTile = under?.closest('.sb-tile');
+			// Scene tiles only: the reviews card sits in the same grid and is
+			// not a place in the running order.
+			const overTile = under?.closest('.sb-tile[data-scene-id]');
 			if (!overTile || overTile === tile || overTile.parentElement !== grid) return;
 
 			const overRect = overTile.getBoundingClientRect();
@@ -1068,7 +1328,8 @@
 			carried.remove();
 			tile.classList.remove('slot');
 
-			const order = Array.from(grid.querySelectorAll('.sb-tile')).map((t) => Number(t.dataset.sceneId));
+			const order = Array.from(grid.querySelectorAll('.sb-tile[data-scene-id]'))
+				.map((t) => Number(t.dataset.sceneId));
 			await commitSceneOrder(order);
 		};
 
@@ -1083,6 +1344,7 @@
 		try {
 			const data = await api('reorderScenes', { storyboard_id: state.storyboard.storyboard_id, order });
 			state.scenes = data.scenes || [];
+			state.reviews = data.reviews || null;
 			state.positionToId = {};
 			state.scenes.forEach((scene) => { state.positionToId[scene.position] = scene.scene_id; });
 			render();
@@ -1107,7 +1369,7 @@
 		document.body.appendChild(banner);
 
 		const grid = host.querySelector('.sb-scene-index');
-		const tiles = Array.from(grid.querySelectorAll('.sb-tile'));
+		const tiles = Array.from(grid.querySelectorAll('.sb-tile[data-scene-id]'));
 		const movingTile = tiles.find((t) => Number(t.dataset.sceneId) === scene.scene_id);
 		movingTile?.classList.add('sb-moving');
 
@@ -1136,7 +1398,9 @@
 			addTarget(position === 0 ? grid.firstElementChild : tile, position);
 			position += 1;
 		});
-		addTarget(null, position);
+		// The last landing place is the end of the *scenes*, which is before the
+		// reviews card when there is one.
+		addTarget(grid.querySelector('.sb-tile-review'), position);
 
 		const onKey = (event) => {
 			if (event.key === 'Escape') endMoveMode();
@@ -1277,10 +1541,37 @@
 	   Team Notes
 	   ====================================================================== */
 
+	/** How many notes on this scene are still open — the number the rail carries. */
+	function openNoteCount() {
+		return state.comments.filter((comment) => comment.status !== 'closed').length;
+	}
+
+	/**
+	 * The folded pane.
+	 *
+	 * A spine on the edge the pane came from, carrying its name and its open
+	 * count, so the scene gets the width without the review disappearing from
+	 * the screen entirely.
+	 */
+	function buildNotesRail() {
+		const open = openNoteCount();
+		const rail = el('button', 'sb-notes-rail');
+		rail.title = 'Open the notes pane';
+		rail.setAttribute('aria-expanded', 'false');
+
+		rail.appendChild(el('span', 'sb-notes-rail-chevron', '‹'));
+		rail.appendChild(el('span', 'sb-notes-rail-label', 'Team Notes'));
+		if (open) rail.appendChild(el('span', 'sb-pill notes', String(open)));
+
+		rail.addEventListener('click', () => setNotesCollapsed(false));
+		return rail;
+	}
+
 	function buildNotesPanel() {
 		const panel = el('div', 'sb-notes');
 
 		const head = el('div', 'sb-notes-head', '<h3>Team Notes</h3>');
+
 		const toggle = el('button', 'sb-btn icon-only', state.showClosedNotes ? 'Hide closed' : 'Show closed');
 		toggle.style.fontSize = '0.72rem';
 		toggle.addEventListener('click', async () => {
@@ -1288,6 +1579,15 @@
 			await reloadComments();
 		});
 		head.appendChild(toggle);
+
+		// The way out lives on the pane, not only in the toolbar: closing a panel
+		// is something you ask of the panel.
+		const collapse = el('button', 'sb-btn icon-only sb-notes-collapse', '›');
+		collapse.title = 'Fold the notes pane away';
+		collapse.setAttribute('aria-label', 'Collapse notes pane');
+		collapse.addEventListener('click', () => setNotesCollapsed(true));
+		head.appendChild(collapse);
+
 		panel.appendChild(head);
 
 		const list = el('div', 'sb-notes-list');
@@ -1629,6 +1929,29 @@
 				copyRow.append(copyCode, copyLink);
 				body.appendChild(copyRow);
 
+				/*
+				 * Across a table, a phone camera is the shortest path from the
+				 * owner's screen into the storyboard — nobody types a three-word
+				 * code correctly the first time. The pixels are drawn locally
+				 * rather than fetched from a QR service on purpose: this URL
+				 * carries the access code, and a service would log it.
+				 *
+				 * Falls through quietly if the encoder is not loaded. The code
+				 * and the link are still right there.
+				 */
+				if (window.SignalQR) {
+					try {
+						const qr = el('div', 'sb-qr');
+						qr.appendChild(window.SignalQR.toSVG(inviteUrl, {
+							label: `QR code for the invite link to ${storyboard.title || 'this storyboard'}`,
+						}));
+						qr.appendChild(el('span', 'sb-qr-caption', 'Scan to join'));
+						body.appendChild(qr);
+					} catch (error) {
+						console.warn('[storyboards] QR code skipped:', error);
+					}
+				}
+
 				body.appendChild(el('p', 'sb-hint',
 					'The code is a shared, meeting-level secret rather than a password — anyone who has it can join. '
 					+ 'Rotate it to lock out everyone who joined under the old one, or close the storyboard to stop all access.'));
@@ -1778,52 +2101,190 @@
 			}
 		}
 
+		// A field answered from a list names its catalogue rather than carrying
+		// it. Only the frameworks reference does this, and the Frameworks screen
+		// has usually already cached it.
+		if (state.briefFields.some((field) => field.choices === 'frameworks') && !state.frameworks) {
+			try {
+				const data = await api('getFrameworks');
+				state.frameworks = data.frameworks || [];
+			} catch (error) {
+				// The rest of the brief is still answerable without the list.
+				state.frameworks = [];
+			}
+		}
+
 		const storyboard = state.storyboard;
 		const grid = el('div', 'sb-brief-grid');
 
+		// A group whose answers are all optional says so once, in its heading,
+		// instead of repeating the word beside each field.
+		const groupAllOptional = {};
 		state.briefFields.forEach((field) => {
+			const key = field.group || '';
+			groupAllOptional[key] = (groupAllOptional[key] ?? true) && !field.required;
+		});
+
+		let openGroup = null;
+		state.briefFields.forEach((field) => {
+			const group = field.group || '';
+			if (group !== openGroup) {
+				openGroup = group;
+				if (group) {
+					const heading = el('div', 'sb-brief-group', esc(group));
+					if (groupAllOptional[group]) {
+						heading.appendChild(el('span', 'sb-hint', 'all optional'));
+					}
+					grid.appendChild(heading);
+				}
+			}
+
 			const wrap = el('div', `sb-field${field.multiline ? ' wide' : ''}${flagged.includes(field.label) ? ' flagged' : ''}`);
 			const id = `sb-brief-${field.key}`;
 			const value = esc(storyboard[field.key] || '');
 
+			let control;
+			if (field.choices === 'frameworks') {
+				const current = storyboard[field.key] || '';
+				/*
+				 * "None" is a real answer, and it is the first one: a storyboard
+				 * without a framework is the normal case, not an omission.
+				 *
+				 * A framework the catalogue no longer lists still appears, so
+				 * opening the brief cannot silently drop an answer the export is
+				 * still honouring.
+				 */
+				const known = (state.frameworks || []).map((f) => f.name);
+				const options = ['', ...known];
+				if (current && !known.some((n) => n.toLowerCase() === current.toLowerCase())) {
+					options.push(current);
+				}
+				control = `<select id="${id}">${options.map((name) => {
+					const label = name === '' ? 'None' : name + (
+						(state.frameworks || []).find((f) => f.name === name)?.expansion
+							? ' — ' + (state.frameworks || []).find((f) => f.name === name).expansion
+							: '');
+					const selected = name.toLowerCase() === String(current).toLowerCase() ? ' selected' : '';
+					return `<option value="${esc(name)}"${selected}>${esc(label)}</option>`;
+				}).join('')}</select>`;
+			} else if (field.multiline) {
+				control = `<textarea id="${id}" rows="2" placeholder="${esc(field.placeholder)}">${value}</textarea>`;
+			} else {
+				control = `<input id="${id}" type="text" value="${value}" placeholder="${esc(field.placeholder)}">`;
+			}
+
+			// "Optional." already opens most of those hints; with the group saying
+			// it too, a third mark on the label is just noise.
+			const optionalMark = field.required || groupAllOptional[group]
+				? ''
+				: ' <span class="sb-hint">optional</span>';
 			wrap.innerHTML = `
-				<label for="${id}">${esc(field.label)}${field.required ? '' : ' <span class="sb-hint">optional</span>'}</label>
-				${field.multiline
-					? `<textarea id="${id}" rows="2" placeholder="${esc(field.placeholder)}">${value}</textarea>`
-					: `<input id="${id}" type="text" value="${value}" placeholder="${esc(field.placeholder)}">`}
+				<label for="${id}">${esc(field.label)}${optionalMark}</label>
+				${control}
 				<span class="sb-hint">${esc(field.hint)}</span>
 			`;
 			grid.appendChild(wrap);
 		});
 
+		/*
+		 * The brief autosaves, because the thing being typed into it is the part
+		 * nobody wants to type twice.
+		 *
+		 * It is nine considered answers, and it used to live only in the DOM until
+		 * someone pressed Save — so a stray click on the backdrop threw the lot
+		 * away with no warning and no undo. Now a click-away costs at most the
+		 * couple of seconds since the last keystroke, and usually nothing: leaving
+		 * a field commits it, and closing flushes whatever is still pending.
+		 *
+		 * Two rules hold this together:
+		 *
+		 *  - only changed fields go up. sb_update_brief() is a partial update, so
+		 *    the diff keeps a collaborator's concurrent answer from being
+		 *    overwritten by a field this form never touched — and it means an
+		 *    unchanged flush sends nothing rather than tripping the API's
+		 *    "Nothing to update" refusal;
+		 *  - autosave never calls render(). It refreshes state.storyboard so the
+		 *    repaint on close is right, but repainting *under* an open modal would
+		 *    rebuild the canvas the cursor is sitting in and steal focus mid-word.
+		 */
+		const AUTOSAVE_DELAY = 2000;
+
+		const readField = (key) => grid.querySelector(`#sb-brief-${key}`).value.trim();
+		// What the server is known to hold, updated as saves land.
+		const saved = {};
+		state.briefFields.forEach((field) => { saved[field.key] = (storyboard[field.key] || '').trim(); });
+
+		let pending = 0;
+		// One promise chain, so a blur, a timer and a close cannot race three
+		// updates whose responses land out of order.
+		let inFlight = Promise.resolve(true);
+		let setStatus = () => {};
+
+		const flush = () => {
+			clearTimeout(pending);
+			pending = 0;
+
+			const changed = state.briefFields.filter((field) => readField(field.key) !== saved[field.key]);
+			if (!changed.length) return inFlight;
+
+			const payload = { storyboard_id: storyboard.storyboard_id };
+			const before = {};
+			changed.forEach((field) => {
+				payload[field.key] = readField(field.key);
+				before[field.key] = saved[field.key];
+				// Banked at send time, not on reply: leaving a field and closing
+				// the form can both fire before the first response lands, and
+				// without this the second flush re-sends the same answer.
+				saved[field.key] = payload[field.key];
+			});
+			setStatus('Saving…');
+
+			inFlight = inFlight.then(async () => {
+				try {
+					const data = await api('updateBrief', payload);
+					state.storyboard = data.storyboard;
+					setStatus('Saved');
+					return true;
+				} catch (error) {
+					// Put the field back to what the server still holds, so the
+					// next flush retries it rather than assuming it landed.
+					changed.forEach((field) => { saved[field.key] = before[field.key]; });
+					// Say so in the footer and keep the text on screen — the one
+					// thing worse than not saving is closing as if it had.
+					setStatus(error.message, 'warn');
+					return false;
+				}
+			});
+			return inFlight;
+		};
+
 		const modal = openModal({
 			title: 'Delivery brief',
 			body: grid,
 			width: '38rem',
+			// Covers every way out — the backdrop, Escape, the × and Close.
+			onClose: () => { flush().then(() => render()); },
 			actions: [
-				{ label: '', ref: 'progress', onClick: () => {} },
+				{ label: '', ref: 'progress', variant: 'foot-note', onClick: () => {} },
+				{ label: '', ref: 'status', variant: 'foot-note', onClick: () => {} },
 				{ spacer: true },
-				{ label: 'Cancel', onClick: (handle) => handle.close() },
+				// Not "Cancel": the answers are already saved, so offering to
+				// discard them would be a lie about what this button does.
+				{ label: 'Close', onClick: (handle) => handle.close() },
 				{
 					label: 'Save', variant: 'primary',
 					onClick: async (handle, button) => {
-						const payload = { storyboard_id: storyboard.storyboard_id };
-						state.briefFields.forEach((field) => {
-							payload[field.key] = grid.querySelector(`#sb-brief-${field.key}`).value.trim();
-						});
 						button.disabled = true;
-						try {
-							const data = await api('updateBrief', payload);
-							state.storyboard = data.storyboard;
-							handle.close();
-							render();
-							toast(data.storyboard.brief_missing.length
-								? `Saved. ${data.storyboard.brief_missing.length} still needed before export.`
-								: 'Brief complete — this storyboard can be exported.', 'success');
-						} catch (error) {
+						const ok = await flush();
+						if (!ok) {
 							button.disabled = false;
-							toast(error.message, 'error');
+							return;
 						}
+						const missing = state.storyboard.brief_missing || [];
+						handle.close();
+						toast(missing.length
+							? `Saved. ${missing.length} still needed before export.`
+							: 'Brief complete — this storyboard can be exported.', 'success');
 					},
 				},
 			],
@@ -1831,19 +2292,332 @@
 
 		// The count lives in the action row and updates as answers are typed.
 		const progress = modal.progress;
-		progress.style.cursor = 'default';
-		progress.style.border = 'none';
-		progress.style.background = 'none';
 		const updateProgress = () => {
 			const missing = state.briefFields.filter((field) =>
-				field.required && !grid.querySelector(`#sb-brief-${field.key}`).value.trim());
+				field.required && !readField(field.key));
 			progress.textContent = missing.length
 				? `${missing.length} still needed`
 				: 'All required answers given';
 			progress.style.color = missing.length ? 'var(--sb-warn)' : 'var(--text-secondary)';
 		};
-		grid.addEventListener('input', updateProgress);
+
+		// Saying where the text stands is the other half of autosaving: silent
+		// saving asks the same trust as no saving at all.
+		const status = modal.status;
+		status.style.fontSize = '0.75rem';
+		setStatus = (text, tone) => {
+			status.textContent = text;
+			status.style.color = tone === 'warn' ? 'var(--sb-warn)' : 'var(--text-secondary)';
+		};
+
+		grid.addEventListener('input', () => {
+			updateProgress();
+			setStatus('Unsaved changes…', 'warn');
+			clearTimeout(pending);
+			pending = setTimeout(flush, AUTOSAVE_DELAY);
+		});
+		// Picking from a list is a finished decision, not a keystroke — save it
+		// now rather than making the author wait out the typing delay.
+		grid.addEventListener('change', (event) => {
+			if (event.target.tagName === 'SELECT') {
+				updateProgress();
+				flush();
+			}
+		});
+		// Leaving a field is a natural commit point, and it is also what a click
+		// on the backdrop does first — so the answer is banked before the click
+		// that dismisses the form is even handled.
+		grid.addEventListener('focusout', () => { flush(); });
+
 		updateProgress();
+
+		return modal;
+	}
+
+	/* ======================================================================
+	   Modals: AI review
+	   ====================================================================== */
+
+	const REVIEW_VERDICTS = {
+		ready: { label: 'Ready to build', tone: 'ok' },
+		workable: { label: 'Workable, with gaps', tone: 'notes' },
+		needs_work: { label: 'Needs work', tone: 'warn' },
+	};
+
+	const REVIEW_STATUS = {
+		covered: 'ok', served: 'ok', strong: 'ok',
+		thin: 'warn', at_risk: 'warn', adequate: 'quiet',
+		missing: 'danger', empty: 'danger',
+	};
+
+	/**
+	 * What an AI reviewer makes of the scenes.
+	 *
+	 * The last review is kept and shown immediately, because running one costs
+	 * money and reading it again should not. Re-running is always one click
+	 * away, and the timestamp says how stale the findings are relative to the
+	 * work — which is the number that decides whether to trust them.
+	 */
+	async function openReviewModal() {
+		const storyboard = state.storyboard;
+		const body = el('div');
+		body.innerHTML = '<div class="sb-hint">Loading…</div>';
+
+		const modal = openModal({
+			title: 'AI review',
+			body,
+			width: '42rem',
+			actions: [
+				{ label: '', ref: 'meta', variant: 'foot-note', onClick: () => {} },
+				{ spacer: true },
+				{ label: 'Close', onClick: (handle) => handle.close() },
+				{ label: 'Run review', variant: 'primary', ref: 'run', onClick: (handle, button) => run(button) },
+			],
+		});
+
+		const setMeta = (text) => { modal.meta.textContent = text; };
+
+		// Rebuilt on every paint so a fresh run appears in it immediately.
+		let history = [];
+		let shownId = null;
+
+		/**
+		 * The revision strip.
+		 *
+		 * Reviews are kept rather than replaced, so this is a record of what the
+		 * storyboard looked like at each point. Each entry carries the scene
+		 * count it was judging, because an old verdict read against today's
+		 * scenes would be misleading — "needs work" on two scenes says nothing
+		 * about the six there are now.
+		 */
+		const buildHistory = () => {
+			if (history.length < 2) return null;
+
+			const wrap = el('div', 'sb-review-history');
+			wrap.appendChild(el('span', 'sb-review-history-label', 'Revisions'));
+
+			history.forEach((entry) => {
+				const when = new Date(entry.created_at.replace(' ', 'T') + 'Z');
+				const chip = el('button', `sb-review-rev${entry.review_id === shownId ? ' current' : ''}`);
+				chip.appendChild(el('span', 'sb-review-rev-when',
+					when.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+					+ ' ' + when.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })));
+				const verdict = REVIEW_VERDICTS[entry.verdict];
+				if (verdict) chip.appendChild(el('span', `sb-pill ${verdict.tone}`, esc(verdict.label)));
+				chip.appendChild(el('span', 'sb-review-rev-scenes',
+					`${entry.scene_count} scene${entry.scene_count === 1 ? '' : 's'}`));
+				chip.title = `Reviewed by ${entry.requested_by || 'unknown'} · ${entry.model}`
+					+ (entry.framework ? ` · ${entry.framework}` : '');
+				chip.addEventListener('click', () => show(entry.review_id));
+				wrap.appendChild(chip);
+			});
+
+			return wrap;
+		};
+
+		/*
+		 * Keep the index's reviews card in step with what this panel knows.
+		 *
+		 * Everything the card shows already comes back with the panel's own
+		 * calls, so a run — or simply opening this on a storyboard a teammate
+		 * reviewed — updates the card without a second request. The summary
+		 * only travels with a full review, so it is carried over whenever the
+		 * one on screen is not the newest.
+		 */
+		const rememberReviews = (review) => {
+			if (!history.length) return;
+			const top = history[0];
+			const previous = state.reviews;
+			state.reviews = {
+				count: history.length,
+				latest: {
+					review_id:   top.review_id,
+					verdict:     top.verdict,
+					summary:     review && review.review_id === top.review_id
+						? (review.findings?.summary || null)
+						: (previous?.latest?.summary || null),
+					scene_count: top.scene_count,
+					created_at:  top.created_at,
+				},
+			};
+			if (state.screen === 'index'
+				&& (previous?.count !== state.reviews.count
+					|| previous?.latest?.review_id !== top.review_id)) {
+				render();
+			}
+		};
+
+		const show = async (reviewId) => {
+			if (reviewId === shownId) return;
+			try {
+				const data = await api('getReview', {
+					storyboard_id: storyboard.storyboard_id,
+					review_id: reviewId,
+				});
+				history = data.history || history;
+				rememberReviews(data.review);
+				paint(data.review);
+			} catch (error) {
+				toast(error.message, 'error');
+			}
+		};
+
+		const run = async (button) => {
+			button.disabled = true;
+			button.textContent = 'Reviewing…';
+			// A real request to a model that thinks before it answers — tens of
+			// seconds, not the sub-second the rest of this view trains you to
+			// expect. Saying so is the difference between waiting and refreshing.
+			body.innerHTML = '<div class="sb-hint">Reading the scenes against the brief and the framework. '
+				+ 'This takes up to a minute.</div>';
+			setMeta('');
+			try {
+				const data = await api('reviewStoryboard', {
+					storyboard_id: storyboard.storyboard_id,
+					post_notes: postNotes.checked,
+				});
+				history = data.history || history;
+				rememberReviews(data.review);
+				paint(data.review);
+				toast(data.notes_posted
+					? `Review complete. ${data.notes_posted} scene note${data.notes_posted === 1 ? '' : 's'} posted.`
+					: 'Review complete.', 'success');
+				// The notes panel is showing the scene the author was last on, and
+				// it now has a note it did not have a moment ago.
+				if (data.notes_posted && state.screen === 'scene') reloadComments();
+			} catch (error) {
+				body.innerHTML = `<p class="sb-hint">${esc(error.message)}</p>`;
+			} finally {
+				button.disabled = false;
+				button.textContent = 'Run again';
+			}
+		};
+
+		/*
+		 * Off by default. Team Notes is the team's own conversation, and a
+		 * reviewer that posts into it uninvited buries the discussion it is
+		 * commenting on — so this is a choice made per run, not a setting.
+		 */
+		const postNotesWrap = el('label', 'sb-review-postnotes');
+		const postNotes = el('input');
+		postNotes.type = 'checkbox';
+		postNotesWrap.appendChild(postNotes);
+		postNotesWrap.appendChild(el('span', null,
+			'Post each scene’s findings as a note on that scene'));
+
+		const paint = (review) => {
+			body.innerHTML = '';
+			shownId = review ? review.review_id : null;
+
+			const strip = buildHistory();
+			if (strip) body.appendChild(strip);
+
+			if (!review) {
+				body.appendChild(el('p', 'sb-hint',
+					'No review yet. A reviewer reads the scenes against the delivery brief and the '
+					+ 'storytelling framework, then says which beats are missing, where the content '
+					+ 'and the brief disagree, and which notes are too vague to build from.'));
+				body.appendChild(postNotesWrap);
+				setMeta('');
+				return;
+			}
+
+			const findings = review.findings || {};
+
+			const verdict = REVIEW_VERDICTS[findings.verdict] || { label: findings.verdict || 'Reviewed', tone: 'quiet' };
+			const head = el('div', 'sb-review-verdict');
+			head.appendChild(el('span', `sb-pill ${verdict.tone}`, esc(verdict.label)));
+			body.appendChild(head);
+
+			if (findings.summary) body.appendChild(el('p', 'sb-review-summary', esc(findings.summary)));
+
+			const section = (title, note) => {
+				const heading = el('div', 'sb-brief-group', esc(title));
+				if (note) heading.appendChild(el('span', 'sb-hint', esc(note)));
+				body.appendChild(heading);
+			};
+
+			// The beats are the reason a framework was chosen, so they lead.
+			if (findings.framework_fit?.length) {
+				section(review.framework ? `${review.framework} — beat by beat` : 'Framework');
+				findings.framework_fit.forEach((beat) => {
+					const row = el('div', 'sb-review-row');
+					const head = el('div', 'sb-review-row-head');
+					head.appendChild(el('strong', null, esc(beat.beat)));
+					head.appendChild(el('span', `sb-pill ${REVIEW_STATUS[beat.status] || 'quiet'}`, esc(beat.status)));
+					if (beat.scenes?.length) {
+						head.appendChild(el('span', 'sb-review-scenes',
+							'scene ' + beat.scenes.map((n) => esc(String(n))).join(', ')));
+					}
+					row.appendChild(head);
+					if (beat.comment) row.appendChild(el('div', 'sb-review-comment', esc(beat.comment)));
+					body.appendChild(row);
+				});
+			}
+
+			// Only tensions are reported, so an empty list is good news and says so.
+			const briefIssues = (findings.brief_fit || []).filter((item) => item.status !== 'served');
+			if (briefIssues.length) {
+				section('Against the brief');
+				briefIssues.forEach((item) => {
+					const row = el('div', 'sb-review-row');
+					const head = el('div', 'sb-review-row-head');
+					head.appendChild(el('strong', null, esc(item.aspect)));
+					head.appendChild(el('span', `sb-pill ${REVIEW_STATUS[item.status] || 'quiet'}`, esc(item.status.replace('_', ' '))));
+					row.appendChild(head);
+					if (item.comment) row.appendChild(el('div', 'sb-review-comment', esc(item.comment)));
+					body.appendChild(row);
+				});
+			}
+
+			if (findings.scenes?.length) {
+				section('Scene by scene');
+				findings.scenes.forEach((scene) => {
+					const row = el('div', 'sb-review-row');
+					const head = el('div', 'sb-review-row-head');
+					head.appendChild(el('strong', null, `${esc(String(scene.position))}. ${esc(scene.title)}`));
+					head.appendChild(el('span', `sb-pill ${REVIEW_STATUS[scene.assessment] || 'quiet'}`, esc(scene.assessment)));
+					row.appendChild(head);
+					if (scene.strength) row.appendChild(el('div', 'sb-review-comment', esc(scene.strength)));
+					if (scene.issues?.length) {
+						const list = el('ul', 'sb-review-issues');
+						scene.issues.forEach((issue) => list.appendChild(el('li', null, esc(issue))));
+						row.appendChild(list);
+					}
+					body.appendChild(row);
+				});
+			}
+
+			if (findings.top_actions?.length) {
+				section('Do these first');
+				const list = el('ol', 'sb-review-actions');
+				findings.top_actions.forEach((action) => list.appendChild(el('li', null, esc(action))));
+				body.appendChild(list);
+			}
+
+			body.appendChild(postNotesWrap);
+
+			const when = new Date(review.created_at.replace(' ', 'T') + 'Z');
+			// Names how many scenes this review actually saw, so a verdict read
+			// months later is read against the storyboard it was judging.
+			setMeta(`${review.model} · ${when.toLocaleString()} · ${review.scene_count} scene${review.scene_count === 1 ? '' : 's'}`);
+		};
+
+		try {
+			const data = await api('getReview', { storyboard_id: storyboard.storyboard_id });
+			history = data.history || [];
+			rememberReviews(data.review);
+			paint(data.review);
+			if (data.review) modal.run.textContent = 'Run again';
+			if (!data.configured) {
+				modal.run.disabled = true;
+				modal.run.title = 'ANTHROPIC_API_KEY is not set on this server';
+				body.appendChild(el('p', 'sb-hint',
+					'Reviews are unavailable: this server has no API key configured.'));
+			}
+		} catch (error) {
+			body.innerHTML = `<p class="sb-hint">${esc(error.message)}</p>`;
+		}
 
 		return modal;
 	}
@@ -2247,7 +3021,7 @@
 			host.innerHTML = `<div class="sb-empty"><h2>Storyboards is unavailable</h2><p>${esc(error.message)}</p></div>`;
 		});
 
-		document.getElementById('btn-sb-frameworks')?.addEventListener('click', openFrameworksModal);
+		// Frameworks moved into the view's own toolbar — see renderIndex().
 		document.getElementById('btn-sb-menu')?.addEventListener('click', openStoryboardMenu);
 	};
 

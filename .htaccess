@@ -1,4 +1,4 @@
-# MyDayHub 4.0.0 Beta - Apache Configuration
+# Signal 4.0.0 Beta - Apache Configuration
 #
 # This file controls how the Apache server handles requests. It's crucial for
 # security, URL routing, and ensuring our PHP application is served correctly.
@@ -14,6 +14,21 @@ DirectoryIndex index.php
 # Enable the URL rewriting engine. This is critical for our API and Single
 # Page App (SPA) to handle "clean" URLs without page reloads.
 RewriteEngine On
+
+# --- DOTFILES AND VERSION CONTROL ---
+# The whole application directory is the document root, so anything sitting in
+# it is served unless something says otherwise. That included /.git — with
+# .git/index and .git/HEAD readable, the entire repository and its history can
+# be reconstructed by anyone who asks — and any dotfile dropped here, which is
+# how an .env file placed in this directory ended up being served in plaintext.
+#
+# This is a RewriteRule rather than a <Files> block on purpose: rewriting is
+# already in use below and therefore known to be permitted here, whereas access
+# directives can need an AllowOverride this host may not grant.
+#
+# The .well-known exception is carved out because ACME/TLS challenges live there
+# and are meant to be public.
+RewriteRule (^|/)\.(?!well-known/) - [F,L]
 
 # --- API ROUTING (ADDED) ---
 # This is the crucial rule that was missing.

@@ -36,8 +36,9 @@ Signal's patterns win everywhere they touch this feature.
   array and the gateway sends it — not the `tasks.php` contract of calling `send_json_response`
   itself.
 - **One monolith.** `api/storyboards.php` for the backend, `uix/storyboards.js` and
-  `uix/storyboards.css` for the front end, vanilla JS, no build step, no framework. Files are
-  bind-mounted, so an edit is live.
+  `uix/storyboards.css` for the front end — plus `uix/qr.js`, the one piece split out because it is
+  self-contained and knows nothing about storyboards. Vanilla JS, no build step, no framework.
+  Files are bind-mounted, so an edit is live.
 - **One theme layer.** Signal's CSS variables and its six theme blocks. New colour lives in a
   `--sb-*` token family added to every block.
 - **Signal's chrome.** The same modals, toasts (`window.showToast`), confirms
@@ -77,8 +78,8 @@ MariaDB, InnoDB, `utf8mb4_unicode_ci`, every table prefixed `sb_`. Signal's user
 - **`sb_guest_sessions`** — opaque cookie token (stored hashed) → participant, with an expiry and its
   own CSRF token. Guests never get a PHP login session.
 - **`sb_storyboards`** — owner (a participant backed by a real Signal account, always), title,
-  description, `access_code`, `code_version`, `join_role`, `status`, and the nine delivery-brief
-  fields.
+  description, `access_code`, `code_version`, `join_role`, `status`, and the ten delivery-brief
+  fields — nine written, plus `framework`, a keyword from the frameworks catalogue.
 - **`sb_memberships`** — `(storyboard_id, participant_id)`, role, `joined_code_version`, status.
 - **`sb_scenes`** — title, `position`, `kind`, `owner_label`, `is_backup`.
 - **`sb_scene_texts`** / **`sb_scene_assets`** — a scene's text boxes and its up-to-four reference
@@ -117,7 +118,10 @@ The guest shell echoes the session's CSRF token into `<meta name="csrf-token">` 
 client at its own gateway, so `uix/storyboards.js` runs unchanged in both shells.
 
 The invite link is `/sb/?code=XXXX` — a query parameter, not a path segment, because `.htaccess`
-rewrites only `^api/`, so `/sb/XXXX` would 404. The QR code encodes the same URL.
+rewrites only `^api/`, so `/sb/XXXX` would 404. The QR code in the share modal encodes the same
+URL, drawn client-side by `uix/qr.js` — a QR image service would be handed the access code, so the
+pixels are made in the browser instead. It renders dark-on-white in every theme, because an
+inverted code is one many phone cameras will not read.
 
 Guests have no `users` row and therefore no storage quota of their own; an image a guest uploads is
 charged to the **storyboard owner's** account.
@@ -128,6 +132,18 @@ Rotating the codeword is therefore one UPDATE that locks every stale collaborato
 they see "the access code changed" and can rejoin by entering the new one. Deactivating the code
 closes the storyboard. Join attempts are rate-limited and fail generically, so codes cannot be
 enumerated.
+
+A code grants **one storyboard, never a library.** `joinByCode` writes a single `sb_memberships`
+row for the storyboard that code opens, `listStoryboards` returns only rows the actor owns or holds
+an active membership on, and every by-id handler — scene, element, comment, export, member —
+resolves back to a storyboard and re-checks before it answers. `moveElement` refuses outright when
+its two scenes belong to different storyboards.
+
+The two lockout states, `stale` and `closed`, are the one place a refusal is *returned* rather than
+thrown, because the dashboard card and the rejoin screen have to name the storyboard they are
+talking about. `sb_storyboard_payload()` cuts that payload down to exactly the name: no
+description, no brief fields, no counts. The brief holds the audience, the desired outcome and the
+sensitivities, so shipping it to someone the owner rotated out would make the lockout cosmetic.
 
 The codeword is a shared meeting-level secret, not a password — it is stored readable so the owner
 can share it, and it is protected by rate-limiting, entropy, and easy rotation.
@@ -143,14 +159,67 @@ can share it, and it is protected by rate-limiting, entropy, and easy rotation.
    position, a numeral chip, and status. Drag to reorder on a pointer, move mode on touch.
 3. **Scene canvas** — one scene, fluid to the viewport, never boxed to 16:9. Text boxes and images
    interleave in one ordered sequence, each with a badge that doubles as a drag handle. Text scales
-   to fill the stage. Team Notes sits alongside, with a full-width mode that drops it below.
+   to fill the stage. Team Notes sits alongside and **collapses to a spine** — a rail carrying the
+   pane's name and its open-note count, so the scene gains the width without the review leaving the
+   screen. Folded or open is remembered in `localStorage`, and on a narrow screen the spine lies
+   flat under the scene instead of down its edge.
 4. **Codeword panel** (owner) — view/copy the code and invite link, rotate, deactivate, manage
    member roles.
-5. **Delivery brief** — the nine questions that decide what the export is *for*; export is refused
-   while any of the seven required answers is blank, and the refusal names what is missing.
+5. **Delivery brief** — the questions that decide what the export is *for*; export is refused
+   while any of the seven required answers is blank, and the refusal names what is missing. It
+   **autosaves** — a debounced save while typing, an immediate one on leaving a field or picking
+   from a list, and a flush on close, because a stray click on the backdrop used to discard the lot.
+   Only changed fields go up, so a collaborator's concurrent answer is never overwritten by a field
+   this form did not touch.
 6. **Export panel** — scope, whether to include review notes and images, download, history.
-7. **Frameworks reference** — the communication-frameworks catalogue as reading material. It seeds
-   nothing and writes nothing.
+6b. **AI review** (owner) — what a reviewer makes of the scenes: framework beats covered or missing,
+   where the content and the brief disagree, and per-scene writing issues. See below.
+7. **Frameworks reference** — the communication-frameworks catalogue as reading material, and the
+   list behind the brief's one optional keyword.
+
+### The storytelling framework
+
+The brief's last optional answer is a **keyword picked from the frameworks catalogue** — SCIPAB,
+ABT, STAR — rather than prose. The author picks a shape; the export does the explaining.
+
+`sb_update_brief()` validates it against the catalogue, because unlike every other answer this one
+is a key that gets resolved into instructions an agent then acts on. The export resolves it *at
+export time* rather than copying the text when it was chosen, so an improved description in
+`storage/frameworks/Business_Communication_Frameworks.md` reaches the next export, and a framework
+later renamed out of the file still exports under its own name with the detail section skipped.
+
+The section it writes carries the beats, why the shape was chosen, and a worked example — then
+settles the ordering question the brief now poses twice: **the framework never re-orders anything.**
+Scene order is the author's argument and stands; the framework governs how it is told.
+
+### AI review
+
+`api/sb_review.php` sends the storyboard to Claude (`claude-opus-5`, pinned in `incs/config.php`)
+and gets back a structured critique: a verdict, a per-beat reading of the chosen framework, the
+places the content and the brief disagree, per-scene writing issues, and a short ordered list of
+what to fix first.
+
+Design decisions worth keeping:
+
+- **One call, no agent loop.** A storyboard fits in one prompt and a critique is a judgement, not a
+  task. There is nothing to orchestrate.
+- **Structured output, not prose.** The response schema forces a verdict on *every* framework beat,
+  which is the only way the beats with no scene behind them get named — the most useful thing the
+  review produces. It also lets the panel render findings as rows to act on rather than an essay.
+- **The reviewer reads the export, not the database.** Reviewing anything other than what an agent
+  will actually be handed would be reviewing a document nobody builds from.
+- **Owner-only, capped at `SB_REVIEW_DAILY_CAP` per storyboard per day.** A review spends real money
+  against the owner's account; the cap is a spend guard, not a security control.
+- **Reviews are stored** (`sb_reviews`, newest wins) so re-reading is free and the history shows what
+  a round of edits changed. Model and token counts are stored with each one so spend is auditable
+  without a provider dashboard.
+- **Reference images are described, not uploaded.** The reviewer judges the argument; the pixels
+  would multiply the cost for no gain.
+- `ANTHROPIC_API_KEY` unset is a supported state — the button disables itself and says why. Nothing
+  else in Signal depends on it.
+
+The key is read from the environment and used server-side only. **A storyboard's content is sent to
+Anthropic only when an owner presses Review** — nothing is sent in the background.
 
 ### Colour
 

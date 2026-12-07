@@ -1,5 +1,5 @@
 /* Code for /uix/login.css */
-/* MyDayHub - Login/Auth Page Styles */
+/* Signal - Login/Auth Page Styles */
 /* @version 8.5 Avellanas */
 /* @author Alex & Gemini & Claude & Cursor*/
 /* Theme-aware styles for a clean, centered layout */
@@ -23,6 +23,75 @@
 	--link-color: #22c55e;
 	--link-hover: #16a34a;
 	--shadow: 0 4px 12px rgba(0,0,0,0.25);
+}
+
+/*
+ * The Nook themes.
+ *
+ * These live in style.css for the app, which the login pages do not load — so
+ * the palettes are repeated here, in the same variable names and the same
+ * values. Without them, signing in under Hearth meant a dark login page and
+ * then a warm app, which reads as the app forgetting the choice at exactly the
+ * moment it should be remembering it.
+ *
+ * Only the variables login.css actually consumes are carried over; the rest of
+ * each palette stays in style.css where the app uses it.
+ */
+body.theme-hearth {
+	--bg-color: #141210;
+	--card-bg: #262219;
+	--text-primary: #f5f2eb;
+	--text-secondary: #a39e94;
+	--accent-color: #c9a227;
+	--accent-gradient: linear-gradient(135deg, #c9a227, #a8871f);
+	--border-color: rgba(245, 236, 220, 0.10);
+	--input-bg: #1c1915;
+	--input-border: rgba(245, 236, 220, 0.18);
+	--input-focus-border: #c9a227;
+	--btn-bg: #c9a227;
+	--btn-hover-bg: #a8871f;
+	--btn-text: #141210;
+	--link-color: #c9a227;
+	--link-hover: #e0bc4a;
+	--shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+body.theme-garden {
+	--bg-color: #0f1612;
+	--card-bg: #212b25;
+	--text-primary: #e9f1eb;
+	--text-secondary: #9caea3;
+	--accent-color: #72c090;
+	--accent-gradient: linear-gradient(135deg, #72c090, #4f9e70);
+	--border-color: rgba(196, 214, 204, 0.11);
+	--input-bg: #182019;
+	--input-border: rgba(196, 214, 204, 0.18);
+	--input-focus-border: #72c090;
+	--btn-bg: #72c090;
+	--btn-hover-bg: #4f9e70;
+	--btn-text: #0f1612;
+	--link-color: #72c090;
+	--link-hover: #96d6ac;
+	--shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+body.theme-paper {
+	--bg-color: #f7f3ea;
+	--card-bg: #fffdf8;
+	--text-primary: #20180f;
+	--text-secondary: #4f453a;
+	--accent-color: #9a6b1f;
+	--accent-gradient: linear-gradient(135deg, #9a6b1f, #7d5518);
+	--border-color: rgba(35, 24, 12, 0.10);
+	--input-bg: #fffdf8;
+	--input-border: rgba(35, 24, 12, 0.22);
+	--input-focus-border: #9a6b1f;
+	--btn-bg: #9a6b1f;
+	--btn-hover-bg: #7d5518;
+	--btn-text: #fffdf8;
+	--link-color: #9a6b1f;
+	--link-hover: #7d5518;
+	--shadow: 0 4px 12px rgba(35, 24, 12, 0.14);
 }
 
 /* Light Mode */

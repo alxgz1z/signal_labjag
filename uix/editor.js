@@ -1,7 +1,7 @@
 /**
  * Code for /uix/editor.js
  *
- * MyDayHub - Unified Note Editor
+ * Signal - Unified Note Editor
  * File: /uix/editor.js
  * Adapted from the robust Beta 4 implementation.
  *
@@ -481,7 +481,7 @@
 		} else {
 			// Fallback: fetch directly
 			try {
-				const appURL = window.MyDayHub_Config?.appURL || '';
+				const appURL = window.Signal_Config?.appURL || '';
 				const response = await fetch(`${appURL}/api/api.php?module=tasks&action=getAttachments&task_id=${taskId}`, {
 					credentials: 'include'
 				});
@@ -509,7 +509,7 @@
 			return;
 		}
 		
-		const appURL = window.MyDayHub_Config?.appURL || '';
+		const appURL = window.Signal_Config?.appURL || '';
 		
 		attachments.forEach(att => {
 			const isPdf = att.original_filename.toLowerCase().endsWith('.pdf');

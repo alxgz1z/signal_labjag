@@ -268,6 +268,18 @@ body.theme-paper {
 	border-color: var(--accent-color);
 }
 
+/* A readout sharing the action row with the buttons — the brief's still-needed
+   count and its save status. Both are text; they are only built as buttons
+   because that is what the action row knows how to make. Stripping the chrome
+   here rather than inline keeps the hover state off them too. */
+.sb-btn.foot-note,
+.sb-btn.foot-note:hover {
+	padding-left: 0;
+	background: none;
+	border-color: transparent;
+	cursor: default;
+}
+
 .sb-btn.primary {
 	background: var(--accent-color);
 	border-color: var(--accent-color);
@@ -319,6 +331,153 @@ body.theme-paper {
 .sb-pill.quiet {
 	color: var(--text-secondary);
 	background: var(--btn-hover-bg);
+}
+
+/* A finding that is fine, and one that is not. The review panel is the only
+   place that needs to say "good" in a pill — everywhere else in this view a
+   pill means something wants attention. */
+.sb-pill.ok {
+	color: var(--accent-color);
+	background: color-mix(in srgb, var(--accent-color) 14%, transparent);
+}
+
+.sb-pill.danger {
+	color: var(--sb-danger);
+	background: var(--sb-danger-soft);
+}
+
+/* ==========================================================================
+   AI REVIEW
+   ========================================================================== */
+
+/* The revision strip. Reviews are kept, not replaced, so this is the record of
+   what the storyboard looked like each time it was read. */
+.sb-review-history {
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+	flex-wrap: wrap;
+	padding-bottom: 0.7rem;
+	margin-bottom: 0.8rem;
+	border-bottom: 1px solid var(--border-color);
+}
+
+.sb-review-history-label {
+	font-size: 0.7rem;
+	font-weight: 600;
+	letter-spacing: 0.09em;
+	text-transform: uppercase;
+	color: var(--accent-color);
+	margin-right: 0.15rem;
+}
+
+.sb-review-rev {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	padding: 0.25rem 0.5rem;
+	font-family: inherit;
+	font-size: 0.72rem;
+	color: var(--text-secondary);
+	background: var(--card-bg);
+	border: 1px solid var(--border-color);
+	border-radius: 0.4rem;
+	cursor: pointer;
+	transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.sb-review-rev:hover {
+	color: var(--text-primary);
+	border-color: var(--accent-color);
+}
+
+/* The one being read. */
+.sb-review-rev.current {
+	color: var(--text-primary);
+	border-color: var(--accent-color);
+	background: var(--btn-hover-bg);
+	cursor: default;
+}
+
+.sb-review-rev-scenes {
+	opacity: 0.75;
+}
+
+/* Opt-in, and it reads as a choice rather than a setting. */
+.sb-review-postnotes {
+	display: flex;
+	align-items: center;
+	gap: 0.45rem;
+	margin-top: 1rem;
+	padding-top: 0.8rem;
+	border-top: 1px solid var(--border-color);
+	font-size: 0.78rem;
+	color: var(--text-secondary);
+	cursor: pointer;
+}
+
+.sb-review-postnotes input {
+	width: auto;
+	margin: 0;
+	accent-color: var(--accent-color);
+}
+
+.sb-review-verdict {
+	margin-bottom: 0.6rem;
+}
+
+.sb-review-summary {
+	margin: 0 0 0.4rem;
+	font-size: 0.9rem;
+	line-height: 1.5;
+	color: var(--text-primary);
+}
+
+/* Each finding is its own block with a rule down its left edge: the panel is a
+   list of things to act on, and the eye should be able to count them. */
+.sb-review-row {
+	padding: 0.5rem 0 0.5rem 0.7rem;
+	border-left: 2px solid var(--border-color);
+	margin-bottom: 0.5rem;
+}
+
+.sb-review-row-head {
+	display: flex;
+	align-items: center;
+	gap: 0.45rem;
+	flex-wrap: wrap;
+	font-size: 0.85rem;
+	color: var(--text-primary);
+}
+
+.sb-review-scenes {
+	font-size: 0.72rem;
+	color: var(--text-secondary);
+}
+
+.sb-review-comment {
+	margin-top: 0.25rem;
+	font-size: 0.82rem;
+	line-height: 1.45;
+	color: var(--text-secondary);
+}
+
+.sb-review-issues,
+.sb-review-actions {
+	margin: 0.3rem 0 0;
+	padding-left: 1.1rem;
+	font-size: 0.82rem;
+	line-height: 1.5;
+	color: var(--text-secondary);
+}
+
+.sb-review-actions {
+	color: var(--text-primary);
+}
+
+.sb-review-issues li,
+.sb-review-actions li {
+	margin-bottom: 0.25rem;
 }
 
 .sb-scroll {
@@ -473,10 +632,50 @@ body.theme-paper {
 	border-top: 1px solid var(--border-color);
 }
 
+/* Insert a scene after this one. Quiet until the tile is hovered — the grid is
+   a reading surface first, and a row of plus signs down it would compete with
+   the scenes themselves. Always visible on touch, where there is no hover. */
+.sb-tile-insert {
+	flex: none;
+	width: 1.35rem;
+	height: 1.35rem;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 0;
+	font-family: inherit;
+	font-size: 0.95rem;
+	line-height: 1;
+	color: var(--text-secondary);
+	background: none;
+	border: 1px solid var(--border-color);
+	border-radius: 0.3rem;
+	cursor: pointer;
+	opacity: 0;
+	transition: opacity 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.sb-tile:hover .sb-tile-insert,
+.sb-tile-insert:focus-visible {
+	opacity: 1;
+}
+
+.sb-tile-insert:hover {
+	color: var(--accent-color);
+	border-color: var(--accent-color);
+}
+
+@media (hover: none) {
+	.sb-tile-insert {
+		opacity: 1;
+	}
+}
+
 /* The shot number, filled with the scene's hue. Tabular so the column of
    numerals down the grid stays put as positions change. */
 .sb-tile-num {
 	flex: none;
+	position: relative;
 	font-size: 0.68rem;
 	font-weight: 600;
 	line-height: 1;
@@ -485,6 +684,37 @@ body.theme-paper {
 	border-radius: 0.3rem;
 	background: var(--sb-arc, var(--accent-color));
 	color: var(--sb-chip-ink);
+}
+
+/* A tile you can reorder. Held rather than dragged on touch, so the long press
+   must not also select the caption or raise the OS text callout. */
+.sb-tile.draggable {
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none;
+}
+
+.sb-tile.draggable:hover {
+	cursor: grab;
+}
+
+.sb-tile.draggable:active {
+	cursor: grabbing;
+}
+
+/* The chip is a 17px square — too small for a finger. This grows the hit area
+   to 44px without changing how the chip looks, so the numeral stays a numeral
+   and the target underneath is the size a thumb needs. */
+@media (hover: none) {
+	.sb-tile-num::after {
+		content: '';
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: 44px;
+		height: 44px;
+		transform: translate(-50%, -50%);
+	}
 }
 
 .sb-tile-title {
@@ -496,6 +726,63 @@ body.theme-paper {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+
+/*
+ * The reviews card.
+ *
+ * It stands in the same strip as the scenes and takes the same frame, because
+ * it is read at the same moment they are. What it must not do is pretend to be
+ * one of them: no scene hue on the top edge, a dashed border, and a face of
+ * words rather than a miniature — so the eye reaches the end of the argument
+ * and finds a note about it, not a seventh beat.
+ */
+.sb-tile-review {
+	border-style: dashed;
+}
+
+.sb-tile-review::before {
+	background: var(--border-color);
+}
+
+.sb-tile-review:hover::before {
+	background: var(--accent-color);
+}
+
+/* Matches the miniature's 16/9 so the card sits level with the scenes beside
+   it, and clips a long summary rather than growing the row. */
+.sb-review-face {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0.4rem;
+	aspect-ratio: 16 / 9;
+	padding: 0.7rem;
+	overflow: hidden;
+}
+
+.sb-review-face-summary {
+	margin: 0;
+	flex: 1;
+	min-height: 0;
+	font-size: 0.75rem;
+	line-height: 1.45;
+	color: var(--text-secondary);
+	overflow: hidden;
+}
+
+.sb-review-face-foot {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem;
+	margin-top: auto;
+	font-size: 0.68rem;
+	color: var(--text-secondary);
+}
+
+/* The storyboard has moved on since this verdict was written. */
+.sb-review-face-stale {
+	color: var(--sb-warn);
 }
 
 /*
@@ -586,6 +873,24 @@ body.theme-paper {
 	pointer-events: none;
 	aspect-ratio: 16 / 9;
 	background: color-mix(in srgb, var(--sb-arc, transparent) calc(var(--sb-arc-wash) * 100%), var(--sb-canvas-bg));
+}
+
+/*
+ * Signal's stylesheet has no global border-box reset — it sets box-sizing per
+ * rule, on inputs and a few containers. The canvas cannot inherit that habit
+ * quietly: it is built from percentage widths with padding laid on top, and
+ * under content-box the padding is *added* to the width. `.sb-canvas-inner` at
+ * `width: 100%` plus `2.5cqw` of padding a side came out 5% wider than the
+ * frame, which has `overflow: hidden` — so the scene silently grew past its own
+ * edge and the right-hand end of every line was clipped off.
+ */
+.sb-canvas-inner,
+.sb-canvas-flow,
+.sb-textbox,
+.sb-textbox textarea,
+.sb-image,
+.sb-image-body {
+	box-sizing: border-box;
 }
 
 .sb-canvas-inner {
@@ -950,8 +1255,55 @@ body.theme-paper {
 	min-height: 0;
 }
 
-.sb-workspace.fullwidth {
-	grid-template-columns: minmax(0, 1fr);
+/* Folded, the notes column narrows to its spine instead of disappearing, so the
+   scene gains almost the whole width and the way back stays where the pane was. */
+.sb-workspace.notes-collapsed {
+	grid-template-columns: minmax(0, 1fr) 1.9rem;
+}
+
+.sb-notes-rail {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.6rem;
+	padding: 0.6rem 0;
+	background: var(--column-bg);
+	border: 1px solid var(--border-color);
+	border-radius: 0.5rem;
+	color: var(--text-secondary);
+	font-family: inherit;
+	cursor: pointer;
+	transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.sb-notes-rail:hover {
+	color: var(--text-primary);
+	border-color: var(--accent-color);
+}
+
+.sb-notes-rail-label {
+	/* Sideways so the spine can stay under 2rem and still be readable. */
+	writing-mode: vertical-rl;
+	font-size: 0.75rem;
+	letter-spacing: 0.04em;
+	white-space: nowrap;
+}
+
+.sb-notes-rail-chevron {
+	font-size: 0.9rem;
+	line-height: 1;
+}
+
+/* Turning the arrow is the cheapest way to say the two controls are one hinge. */
+.sb-notes-collapse,
+.sb-notes-rail-chevron {
+	color: var(--text-secondary);
+}
+
+.sb-notes-collapse {
+	font-size: 1rem;
+	line-height: 1;
+	padding: 0.15rem 0.4rem;
 }
 
 /* Prev/next scene: a triangle astride the frame edge — half on the scene, half
@@ -1198,11 +1550,74 @@ body.theme-paper {
 .sb-brief-grid {
 	display: grid;
 	grid-template-columns: 1fr 1fr;
-	gap: 0 0.8rem;
+	gap: 0 0.9rem;
 }
 
 .sb-brief-grid .sb-field.wide {
 	grid-column: 1 / -1;
+}
+
+/*
+ * Ten questions in one column read as a wall. The headings break them into the
+ * three passes the brief actually makes — who it is for, how it reaches them,
+ * what shapes the telling — and the accent rule gives the eye somewhere to rest
+ * between them.
+ */
+.sb-brief-group {
+	grid-column: 1 / -1;
+	display: flex;
+	align-items: baseline;
+	gap: 0.45rem;
+	margin: 1.25rem 0 0.7rem;
+	padding-bottom: 0.35rem;
+	border-bottom: 1px solid var(--border-color);
+	font-size: 0.7rem;
+	font-weight: 600;
+	letter-spacing: 0.09em;
+	text-transform: uppercase;
+	color: var(--accent-color);
+}
+
+.sb-brief-group:first-child {
+	margin-top: 0;
+}
+
+.sb-brief-group .sb-hint {
+	font-size: 0.68rem;
+	font-weight: 400;
+	letter-spacing: 0;
+	text-transform: none;
+	color: var(--text-secondary);
+}
+
+/*
+ * The hint matters while you are answering that field, not while you are
+ * scanning the form. Holding them all at full strength put as much grey text on
+ * screen as there were answers; they step forward on focus instead.
+ */
+.sb-brief-grid .sb-field .sb-hint {
+	opacity: 0.55;
+	transition: opacity 0.15s ease;
+}
+
+.sb-brief-grid .sb-field:focus-within .sb-hint {
+	opacity: 1;
+}
+
+.sb-brief-grid .sb-field {
+	margin-bottom: 1rem;
+}
+
+/* The answer, not the label, is what the eye should land on. */
+.sb-brief-grid .sb-field input,
+.sb-brief-grid .sb-field textarea,
+.sb-brief-grid .sb-field select {
+	padding: 0.5rem 0.6rem;
+}
+
+.sb-brief-grid .sb-field select:focus {
+	outline: none;
+	border-color: var(--accent-color);
 }
 
 .sb-code {
@@ -1215,6 +1630,29 @@ body.theme-paper {
 	border-radius: 0.4rem;
 	padding: 0.5rem 0.6rem;
 	word-break: break-all;
+}
+
+/* The QR keeps its own white card in every theme. An invite code rendered light
+   on dark is one a fair share of phone cameras refuse to read, so this is the
+   one block in the view that does not follow the palette. */
+.sb-qr {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.35rem;
+	margin: 0 0 0.9rem;
+}
+
+.sb-qr svg {
+	width: 8.5rem;
+	height: 8.5rem;
+	border-radius: 0.4rem;
+	background: #fff;
+}
+
+.sb-qr-caption {
+	font-size: 0.72rem;
+	color: var(--text-secondary);
 }
 
 .sb-member-row {
@@ -1371,9 +1809,27 @@ body.theme-paper {
    ========================================================================== */
 
 @media (max-width: 900px) {
-	.sb-workspace {
+	.sb-workspace,
+	.sb-workspace.notes-collapsed {
 		grid-template-columns: minmax(0, 1fr);
 		padding: 0.7rem;
+	}
+
+	/* Stacked, there is no side for a spine to run down: the rail lies flat
+	   under the scene and reads left to right like the bar it now is. */
+	.sb-notes-rail {
+		flex-direction: row;
+		justify-content: center;
+		gap: 0.4rem;
+		padding: 0.5rem;
+	}
+
+	.sb-notes-rail-label {
+		writing-mode: horizontal-tb;
+	}
+
+	.sb-notes-rail-chevron {
+		transform: rotate(90deg);
 	}
 
 	/* Notes drop below the scene rather than squeezing it — the canvas is the
@@ -1392,9 +1848,35 @@ body.theme-paper {
 		max-height: 60vh;
 	}
 
+	/* Notes open: the two share the screen, and the workspace scrolls. */
 	.sb-canvas-stage {
 		height: 58dvh;
 		min-height: 15rem;
+	}
+
+	/*
+	 * Notes folded away: the scene takes what is left.
+	 *
+	 * The 58dvh above is a split for two panes. With the notes down to a bar
+	 * there is only one pane, and holding it at 58% clipped the scene's last
+	 * note while leaving a band of unused screen beneath it — the worst of both.
+	 *
+	 * `:has()` rather than a class on the scroller because the state lives on
+	 * the workspace; a browser without it simply keeps the 58% split, which is
+	 * what it does today.
+	 */
+	.sb-scroll.fixed:has(.sb-workspace.notes-collapsed) {
+		overflow: hidden;
+	}
+
+	.sb-workspace.notes-collapsed {
+		grid-template-rows: minmax(0, 1fr) auto;
+		align-items: stretch;
+	}
+
+	.sb-workspace.notes-collapsed .sb-canvas-stage {
+		height: 100%;
+		min-height: 0;
 	}
 }
 

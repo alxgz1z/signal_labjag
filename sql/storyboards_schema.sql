@@ -87,6 +87,9 @@ CREATE TABLE IF NOT EXISTS `sb_storyboards` (
 	`delivery_format` TEXT COLLATE utf8mb4_unicode_ci,
 	`time_constraint` TEXT COLLATE utf8mb4_unicode_ci,
 	`target_language` TEXT COLLATE utf8mb4_unicode_ci,
+	-- A keyword from the frameworks reference, not free text: the export
+	-- resolves it into the structure the agent builds to.
+	`framework` VARCHAR(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
 	`tone` TEXT COLLATE utf8mb4_unicode_ci,
 	`sensitivities` TEXT COLLATE utf8mb4_unicode_ci,
 	`created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -128,6 +131,33 @@ CREATE TABLE IF NOT EXISTS `sb_memberships` (
 -- `kind` only ever holds 'placeholder' today. It is here so that backing a scene
 -- with a finished HTML file can be added later without a migration; nothing
 -- reads it as anything else yet.
+/*
+ * The AI review of a storyboard: one row per run, newest wins.
+ *
+ * Kept rather than recomputed because a review costs an API call — reopening
+ * the panel should be free, and keeping the history lets the owner see what a
+ * round of edits actually changed. `payload` is the model's structured answer
+ * exactly as it validated against the response schema; `model` and the token
+ * counts are stored so an old review can be read in the light of what produced
+ * it, and so spend is auditable without a provider dashboard.
+ */
+CREATE TABLE IF NOT EXISTS `sb_reviews` (
+	`review_id` INT NOT NULL AUTO_INCREMENT,
+	`storyboard_id` INT NOT NULL,
+	`requested_by_participant_id` INT DEFAULT NULL,
+	`model` VARCHAR(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+	`framework` VARCHAR(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+	`scene_count` INT NOT NULL DEFAULT 0,
+	`input_tokens` INT NOT NULL DEFAULT 0,
+	`output_tokens` INT NOT NULL DEFAULT 0,
+	`payload` LONGTEXT COLLATE utf8mb4_unicode_ci NOT NULL,
+	`created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	PRIMARY KEY (`review_id`),
+	KEY `ix_sb_review_storyboard` (`storyboard_id`,`review_id`),
+	CONSTRAINT `fk_sb_review_storyboard` FOREIGN KEY (`storyboard_id`) REFERENCES `sb_storyboards` (`storyboard_id`) ON DELETE CASCADE,
+	CONSTRAINT `fk_sb_review_participant` FOREIGN KEY (`requested_by_participant_id`) REFERENCES `sb_participants` (`participant_id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS `sb_scenes` (
 	`scene_id` INT NOT NULL AUTO_INCREMENT,
 	`storyboard_id` INT NOT NULL,

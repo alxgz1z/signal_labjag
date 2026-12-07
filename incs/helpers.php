@@ -2,7 +2,7 @@
 /**
  * Code for /incs/helpers.php
  *
- * MyDayHub - Global Helper Functions
+ * Signal - Global Helper Functions
  *
  * This file contains utility functions that are used across multiple
  * parts of the backend application.

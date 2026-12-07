@@ -1,7 +1,7 @@
 /**
  * Code for /uix/auth.js
  *
- * MyDayHub - Authentication Handler (Client-Side)
+ * Signal - Authentication Handler (Client-Side)
  *
  * Handles form submissions for registration, login, and password reset pages.
  *
@@ -18,7 +18,7 @@ document.addEventListener('DOMContentLoaded', () => {
 	// Modified for In-Browser Debugging: New helper to log debug info from the server.
 	function logServerDebug(result) {
 		if (result && result.debug && Array.isArray(result.debug)) {
-			console.warn('--- MyDayHub Server Debug ---');
+			console.warn('--- Signal Server Debug ---');
 			result.debug.forEach(msg => console.log(msg));
 			console.warn('-----------------------------');
 		}
@@ -44,7 +44,7 @@ document.addEventListener('DOMContentLoaded', () => {
 			const data = { action: 'sendVerificationCode', ...Object.fromEntries(formData.entries()) };
 	
 			try {
-				const appURL = window.MyDayHub_Config?.appURL || '';
+				const appURL = window.Signal_Config?.appURL || '';
 				const response = await fetch(`${appURL}/api/auth.php`, {
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json' },
@@ -86,7 +86,7 @@ document.addEventListener('DOMContentLoaded', () => {
 				verifyButton.textContent = 'Verifying...';
 	
 				try {
-					const appURL = window.MyDayHub_Config?.appURL || '';
+					const appURL = window.Signal_Config?.appURL || '';
 					const response = await fetch(`${appURL}/api/auth.php`, {
 						method: 'POST',
 						headers: { 'Content-Type': 'application/json' },
@@ -147,7 +147,7 @@ document.addEventListener('DOMContentLoaded', () => {
 			}
 
 			try {
-				const appURL = window.MyDayHub_Config?.appURL || '';
+				const appURL = window.Signal_Config?.appURL || '';
 				const response = await fetch(`${appURL}/api/auth.php`, {
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json' },
@@ -187,7 +187,7 @@ document.addEventListener('DOMContentLoaded', () => {
 			const data = { action: 'requestPasswordReset', ...Object.fromEntries(formData.entries()) };
 
 			try {
-				const appURL = window.MyDayHub_Config?.appURL || '';
+				const appURL = window.Signal_Config?.appURL || '';
 				const response = await fetch(`${appURL}/api/auth.php`, {
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json' },
@@ -260,7 +260,7 @@ document.addEventListener('DOMContentLoaded', () => {
 			}
 
 			try {
-				const appURL = window.MyDayHub_Config?.appURL || '';
+				const appURL = window.Signal_Config?.appURL || '';
 				const response = await fetch(`${appURL}/api/auth.php`, {
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json' },
@@ -309,79 +309,74 @@ document.addEventListener('DOMContentLoaded', () => {
  * Initialize theme system for authentication pages
  */
 function initAuthThemeSystem() {
-	// Load theme preference from main app's localStorage or default to dark
-	const lightMode = localStorage.getItem('light_mode') === 'true';
-	const highContrast = localStorage.getItem('high_contrast_mode') === 'true';
-	
-	let theme = 'dark'; // default
-	if (highContrast) {
-		theme = 'high-contrast';
-	} else if (lightMode) {
-		theme = 'light';
-	}
-	
+	/*
+	 * Wear the theme the user already chose — do not offer to change it.
+	 *
+	 * Signing in is not the moment to pick a palette, and the picker here only
+	 * ever knew three of the six themes, so choosing from it silently downgraded
+	 * anyone on Hearth, Garden or Paper. The theme belongs to the account and is
+	 * set in the app's own settings.
+	 *
+	 * localStorage is the only source available: nobody is authenticated yet, so
+	 * the server does not know whose preference to send. A browser that has
+	 * never signed in here gets dark, which is the app's default anyway.
+	 */
+	const theme = storedAuthTheme();
 	applyAuthTheme(theme);
-	
-	// Load user's accent color preference
-	loadAccentColorPreference();
-	
-	// Set up theme selector buttons
-	const themeButtons = document.querySelectorAll('.theme-btn');
-	themeButtons.forEach(button => {
-		button.addEventListener('click', () => {
-			const selectedTheme = button.dataset.theme;
-			applyAuthTheme(selectedTheme);
-			saveAuthTheme(selectedTheme);
-		});
-	});
+
+	/*
+	 * The Nook themes bring their own accent, so the stored accent colour must
+	 * not be laid over them.
+	 *
+	 * applyAccentColorToAuthUI() writes --accent-color, --btn-bg and
+	 * --link-color onto the root as !important, which outranks any body.theme-*
+	 * rule. With no accent stored it writes the default green — so Hearth
+	 * rendered its warm background under a green button and green links. The
+	 * app avoids this by clearing the overrides whenever a Nook theme is
+	 * applied; this is the same rule for the pages that lead into it.
+	 */
+	if (!NOOK_AUTH_THEMES.has(theme)) {
+		loadAccentColorPreference();
+	}
+}
+
+/** Themes that define their own accent, and so must not be overridden. */
+const NOOK_AUTH_THEMES = new Set(['hearth', 'garden', 'paper']);
+
+/** The six themes the app offers, and the body class each one wears. */
+const AUTH_THEME_CLASSES = {
+	'dark': 'dark-mode',
+	'light': 'light-mode',
+	'high-contrast': 'high-contrast',
+	'hearth': 'theme-hearth',
+	'garden': 'theme-garden',
+	'paper': 'theme-paper',
+};
+
+/**
+ * The theme this browser last used.
+ *
+ * Prefers the named key the app writes. The two booleans are the older way of
+ * saying the same thing and are still read, so someone who last set a theme
+ * before that key existed is not forced back to dark.
+ */
+function storedAuthTheme() {
+	const named = localStorage.getItem('theme');
+	if (named && AUTH_THEME_CLASSES[named]) return named;
+
+	if (localStorage.getItem('high_contrast_mode') === 'true') return 'high-contrast';
+	if (localStorage.getItem('light_mode') === 'true') return 'light';
+	return 'dark';
 }
 
 /**
  * Apply theme to authentication pages
  */
 function applyAuthTheme(theme) {
-	// Remove existing theme classes
-	document.body.classList.remove('light-mode', 'dark-mode', 'high-contrast');
-	
-	// Apply new theme class
-	if (theme === 'light') {
-		document.body.classList.add('light-mode');
-	} else if (theme === 'high-contrast') {
-		document.body.classList.add('high-contrast');
-	} else {
-		document.body.classList.add('dark-mode');
-	}
-	
-	// Update theme selector buttons
-	const themeButtons = document.querySelectorAll('.theme-btn');
-	themeButtons.forEach(button => {
-		button.classList.remove('active');
-		if (button.dataset.theme === theme) {
-			button.classList.add('active');
-		}
-	});
-}
-
-/**
- * Save theme preference using main app's system
- */
-function saveAuthTheme(theme) {
-	// Save using the same localStorage keys as the main app
-	switch (theme) {
-		case 'light':
-			localStorage.setItem('light_mode', 'true');
-			localStorage.setItem('high_contrast_mode', 'false');
-			break;
-		case 'high-contrast':
-			localStorage.setItem('light_mode', 'false');
-			localStorage.setItem('high_contrast_mode', 'true');
-			break;
-		case 'dark':
-		default:
-			localStorage.setItem('light_mode', 'false');
-			localStorage.setItem('high_contrast_mode', 'false');
-			break;
-	}
+	// Every theme class comes off, including the three this page could not
+	// previously wear — otherwise switching between them would stack.
+	document.body.classList.remove(...Object.values(AUTH_THEME_CLASSES));
+	document.body.classList.add(AUTH_THEME_CLASSES[theme] || AUTH_THEME_CLASSES.dark);
 }
 
 /**

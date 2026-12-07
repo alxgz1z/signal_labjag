@@ -72,7 +72,7 @@ Open outlines-prototype/index.html in your browser
 - ✅ Toggle privacy (visual pattern)
 
 ### UI Features
-- ✅ Dark theme (MyDayHub matching)
+- ✅ Dark theme (Signal matching)
 - ✅ Responsive layout
 - ✅ Context menu (⋯ button)
 - ✅ Modal dialogs
@@ -283,14 +283,14 @@ This is a **standalone prototype** - completely separate from the main app.
 - Experiment freely
 
 **Cannot affect:**
-- Main MyDayHub app
+- Main Signal app
 - User data
 - Production systems
 - Other features
 
 ## 📄 License
 
-This prototype is part of MyDayHub and follows the same license as the main application.
+This prototype is part of Signal and follows the same license as the main application.
 
 ---
 

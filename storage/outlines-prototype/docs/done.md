@@ -15,7 +15,7 @@
 - **Keyboard Navigation**: TAB/SHIFT+TAB for sibling navigation with auto-edit mode
 - **Persistent Storage**: Full localStorage persistence with auto-save on all operations
 - **Local Data**: Standalone app with no backend dependency
-- **Theme Integration**: Inherits MyDayHub accent colors and dark/light themes
+- **Theme Integration**: Inherits Signal accent colors and dark/light themes
 - **DEV_MODE**: Hierarchical labeling system (A, B, C, A1, A2, etc.) for node tracking
 
 ### UI/UX ✅ Complete
@@ -139,7 +139,7 @@
 5. **Attachments**: Link or embed files/images in nodes
 6. **Sharing**: Read-only share links via localStorage serialization
 7. **Version History**: Undo/redo stack per outline
-8. **Themes**: Custom color schemes beyond MyDayHub integration
+8. **Themes**: Custom color schemes beyond Signal integration
 9. **Sync Backend**: Optional server-side persistence + sync
 10. **Mobile UI**: Touch-optimized gestures and layouts
 
@@ -212,18 +212,18 @@ ui-handlers.js
 
 ---
 
-## Integration with MyDayHub
+## Integration with Signal
 
 ### Current Integration Points
 - **Theme System**: Inherits light/dark/high-contrast themes from main app
-- **Accent Color**: Uses `--accent-color` CSS variable from MyDayHub preferences
+- **Accent Color**: Uses `--accent-color` CSS variable from Signal preferences
 - **Styling**: Consistent button and card styling with main app
 - **Typography**: Matches main app font and font-weight conventions
 
 ### Recommended Future Integration
 - Add "Outlines" tab to main app (between Tasks and Journal)
 - Share user authentication (redirect to main app login on session expiry)
-- Sync with backend (optional encrypted storage on MyDayHub server)
+- Sync with backend (optional encrypted storage on Signal server)
 - Link outline nodes to tasks/journal entries
 - Embed outline widget in task/journal detail views
 
@@ -259,4 +259,4 @@ ui-handlers.js
 - [ ] Gather user feedback on keyboard navigation and editing flow
 - [ ] Consider export/import as first major feature
 - [ ] Evaluate search implementation
-- [ ] Plan integration with MyDayHub main app
+- [ ] Plan integration with Signal main app
