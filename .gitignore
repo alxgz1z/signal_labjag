@@ -46,3 +46,8 @@ test_*
 
 # Local server setup (Mac-specific, don't propagate to other environments)
 setup/
+# Local backup copies
+*.bak
+*.bak-*
+*.bak.*
+*.php*.bak
